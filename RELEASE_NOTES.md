@@ -3,6 +3,9 @@
 - The central Artifact view now promotes authorized Runtime images from the initial
   thumbnail to a high-resolution preview matched to the viewport and display scale.
   Compare retains its existing preview policy; physical 1:1 is not enabled.
+- Tab and Shift+Tab scroll the new-task dialog to the focused field or action.
+- History keeps selected run and plan identifiers legible and exposes the local
+  reopen result to accessibility tools.
 
 # COS Desktop v0.1.1 — unsigned portable release
 

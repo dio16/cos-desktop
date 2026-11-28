@@ -157,6 +157,9 @@ Keep each result explicit and separate: `NOT_IMPLEMENTED`, `NOT_RUN`, and `NOT_M
 
 Native smoke and UI regression evidence are separate from Golden Creative Workflow acceptance. Golden Workflow is a product acceptance activity; native smoke does not complete or substitute for it. Likewise, fixture/mock verification is separate from Runtime caller acceptance. When an external Runtime evidence report exists, cite that report for Runtime claims; local test results alone cannot establish caller acceptance.
 
+Scroll to the end of Direction, focus it, and press Shift+Tab: Goal must be visible before typing. Tab back to Direction and through the action rows; a control absent from the current form state must not consume a Tab stop.
+For MP-NAV3 and MP-FLOW1, use a loopback Runtime with an isolated copy containing only terminal tasks. Open an authorized history row, verify visible and accessibility reopen feedback and unchanged formal outcome, then search Flow with enough projected revisions to overflow the header region. Verify node and edge lists remain reachable.
+
 ### 6.1 MP-IMG5 local image viewer
 
 Use `cargo run --locked --release -p cos-desktop --example image_viewer -- --fixture` for the explicitly labelled 2048×2048 RGB8 PNG experiment; use `--preview` instead to exercise the bounded preview-only capability. The source admission is unchanged: neither invocation qualifies 8K/16K full detail, Runtime acquisition or the production tiling adoption gates.

@@ -414,6 +414,7 @@ Frame/staging/rx limits remain Protocol-owned; grant IDs ≤448, pending reads/i
 - **Non-goals:** no brief templates beyond the frozen set; no local task identity invention; no auto-retry.
 - **Acceptance:** *detects: creating a task while capability is unsupported (must be blocked with reason), brief validation drift (required-field violations surface before send), optimistic insertion of a task that the Runtime later rejects.*
 - **Review repair contract (2026-11-18):** mouse and keyboard submission use the same model-owned admission rule: only Editing, Rejected and explicitly Unknown/new-intent states may submit; Submitting, Sent, Accepted and StaleRecipe may not mint another command ID. Catalog reload must not erase an in-flight or accepted submission. A definitive unsupported receipt for the current command may transition Sent or Unknown to StaleRecipe while preserving the draft; an unrelated/late receipt must not reset another submission or downgrade Accepted. No automatic resend is introduced.
+- **Keyboard viewport:** Tab and Shift+Tab stay in the Brief, visit only mounted focus targets, and scroll the dialog to reveal the destination. Returning to Goal from outside its visible range must expose the field before editing continues.
 
 ## DC-MP-NAV3
 
@@ -423,6 +424,7 @@ Frame/staging/rx limits remain Protocol-owned; grant IDs ≤448, pending reads/i
 - **Non-goals:** no local history store of canonical facts; no truncation presented as absence.
 - **Acceptance:** *detects: client-side history invented from iteration numbers, absence shown for unloaded pages, reopen mutating canonical selection.*
 - **Review repair contract (2026-11-18):** history reads and presentation obey PUB1's immediate authorization close. Each transport history request owns its response completion; timeout/reset/close invalidates that completion, and a late page can never answer a subsequent request (including same-task continuation followed by first-page reload). Keep bounded demand-loaded pagination; do not add another canonical history store or retry.
+- **History accessibility:** render all selected-row text, including run, plan and record identifiers, against the selected background using its selection text role. Expose the local reopen result as accessible text as well as visible text; it must not imply a new Runtime outcome.
 
 ## DC-MP-NAV4
 
@@ -607,6 +609,7 @@ Local/generated and fixture feasibility may proceed without Runtime. Production 
 **Contract:** Graph ingestion and accessible inspection list. **Execution ID:** [MP-FLOW1](../development/IMPLEMENTATION_MASTER_PLAN.md).
 
 - **Scope:** render the authoritative graph projection with stable node IDs; provide the non-canvas accessible structure **first** (searchable node/edge list with keyboard navigation) so the graph is never canvas-only; display the exact `GraphRevision` identity (id+version+digest) currently rendered.
+- **Multi-graph viewport:** keep the exact revision headers in a bounded scroll region so that larger observation scopes cannot displace the keyboard-accessible node and edge lists.
 - **Non-goals:** no topology inference, no edge creation, no local revision generation.
 - **Acceptance:** *detects: graph displayed for a stale revision without label, keyboard user unable to reach a node, canvas-only information, label derived from layout position.*
 - **Diagram presentation (Caller decision 2026-10-31):** the production Flow surface presents the authoritative graph as a layered diagram **in addition to** the accessible inspection structure; the diagram reuses projection labels, layers, edge kinds and the exact `GraphRevision` identity, never derives a label or topology from layout position, and states cycles, endpoints missing from the projection and any omitted elements instead of hiding them. The diagram is never the only information source: the same nodes and edges stay reachable by search and keyboard in the list. Physical diagram rendering (layout cost, culling, LOD, batching) remains the staged [DC-MP-FLOW2](#dc-mp-flow2)/[DC-MP-FLOW3](#dc-mp-flow3) work and is not claimed by a prototype diagram.

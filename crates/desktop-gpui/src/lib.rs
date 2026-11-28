@@ -836,6 +836,8 @@ pub struct Shell {
     brief_goal_focus: FocusHandle,
     brief_direction_focus: FocusHandle,
     brief_focus: FocusHandle,
+    brief_scroll: ScrollHandle,
+    brief_focus_rows: [Option<usize>; 5],
     /// IME caret/marked state per Brief text field. The Goal and the Creative
     /// Direction never share a caret: routing by the focused field alone left a
     /// selection from the other field behind, and the next character sliced
@@ -1208,6 +1210,8 @@ impl Shell {
             brief_goal_focus: cx.focus_handle().tab_index(40).tab_stop(true),
             brief_direction_focus: cx.focus_handle().tab_index(41).tab_stop(true),
             brief_focus: cx.focus_handle().tab_index(39).tab_stop(true),
+            brief_scroll: ScrollHandle::new(),
+            brief_focus_rows: [None; 5],
             brief_goal_input: BriefFieldInput::default(),
             brief_direction_input: BriefFieldInput::default(),
             history_open: false,
@@ -4452,15 +4456,16 @@ impl Render for Shell {
                     .iter()
                     .enumerate()
                     .map(|(index, graph)| {
+                        let revision = SharedString::from(flow::revision_label(graph));
                         div()
                             .id(("flow-revision", index))
                             .role(Role::Label)
-                            .aria_label(SharedString::from(flow::revision_label(graph)))
-                            .aria_value(SharedString::from(flow::revision_label(graph)))
+                            .aria_label(revision.clone())
+                            .aria_value(revision.clone())
                             .flex()
                             .flex_col()
                             .gap_1()
-                            .child(SharedString::from(flow::revision_label(graph)))
+                            .child(revision)
                             .child(SharedString::from(format!(
                                 "表示情報の版 {}（処理構造そのものの版とは別です）",
                                 graph.source_revision.as_str()
@@ -4792,7 +4797,20 @@ impl Render for Shell {
                         cx.listener(|this, _: &FlowSelectAll, _, cx| this.flow_select_all(cx)),
                     ),
             )
-            .children(flow_headers)
+            .when(!flow_headers.is_empty(), |panel| {
+                panel.child(
+                    div()
+                        .id("flow-revisions")
+                        .role(Role::Group)
+                        .aria_label("グラフ改訂の一覧")
+                        .max_h(px(88.))
+                        .overflow_y_scroll()
+                        .flex()
+                        .flex_col()
+                        .gap_1()
+                        .children(flow_headers),
+                )
+            })
             .child(
                 div()
                     .flex_1()

@@ -426,9 +426,7 @@ impl Shell {
                 row,
                 active == Some(index),
                 list_focused,
-                colors,
-                text_color,
-                muted,
+                palette,
                 cx,
             ));
         }
@@ -538,10 +536,15 @@ impl Shell {
             );
         }
         if let Some(notice) = notice {
+            let notice = SharedString::from(notice);
             children.push(
                 div()
+                    .id("history-reopen-result")
+                    .role(Role::Label)
+                    .aria_label(notice.clone())
+                    .aria_value(notice.clone())
                     .text_color(muted)
-                    .child(SharedString::from(notice))
+                    .child(notice)
                     .into_any_element(),
             );
         }
@@ -582,19 +585,40 @@ impl Shell {
     }
 }
 
+/// Secondary row text keeps its role contrast on the actual row face.
+fn history_secondary_text(active: bool, palette: crate::contrast::Palette) -> u32 {
+    let colors = palette.colors;
+    if active {
+        palette.readable(colors.selection_text, colors.selection)
+    } else {
+        palette.readable(colors.muted_text, colors.button_face)
+    }
+}
+
 /// One timeline row: authoritative run-level fields only.
-#[allow(clippy::too_many_arguments)]
 fn history_row_element(
     index: usize,
     row: &ui_model::history::HistoryRow,
     active: bool,
     list_focused: bool,
-    colors: crate::contrast::ShellColors,
-    text_color: gpui::Rgba,
-    muted: gpui::Rgba,
+    palette: crate::contrast::Palette,
     cx: &mut Context<Shell>,
 ) -> AnyElement {
     let element_id = SharedString::from(format!("history-row-{}", row.record_ref));
+    let colors = palette.colors;
+    let face = if active {
+        colors.selection
+    } else {
+        colors.button_face
+    };
+    let primary = palette.readable(
+        if active {
+            colors.selection_text
+        } else {
+            colors.text
+        },
+        face,
+    );
     div()
         .id(element_id.clone())
         .accessibility_id(element_id)
@@ -611,16 +635,8 @@ fn history_row_element(
         .p_1()
         .border_1()
         .border_color(rgb(if active { colors.focus } else { colors.border }))
-        .bg(rgb(if active {
-            colors.selection
-        } else {
-            colors.button_face
-        }))
-        .text_color(if active {
-            rgb(colors.selection_text)
-        } else {
-            text_color
-        })
+        .bg(rgb(face))
+        .text_color(rgb(primary))
         .cursor_pointer()
         .on_click(cx.listener(move |this, _, window, cx| {
             this.history_reopen_row(index, window, cx);
@@ -636,18 +652,37 @@ fn history_row_element(
                 )))
                 .child(SharedString::from(row.created_label.clone())),
         )
-        .child(div().text_color(muted).child(SharedString::from(format!(
-            "実行 {} · 計画 {} · 記録 {}",
-            row.run_label, row.plan_label, row.record_ref
-        ))))
+        .child(
+            div()
+                .text_color(rgb(history_secondary_text(active, palette)))
+                .child(SharedString::from(format!(
+                    "実行 {} · 計画 {} · 記録 {}",
+                    row.run_label, row.plan_label, row.record_ref
+                ))),
+        )
         .into_any_element()
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{OlderAction, presentation_for, unavailable_view};
+    use super::{OlderAction, history_secondary_text, presentation_for, unavailable_view};
+    use crate::contrast::{ContrastScheme, NORMAL_COLORS, Palette, contrast_ratio};
     use std::sync::Arc;
     use ui_model::history::{HistoryLoadState, HistoryRow, HistoryView};
+
+    #[test]
+    fn selected_history_identifiers_meet_text_contrast() {
+        let palette = Palette {
+            scheme: ContrastScheme::Normal,
+            colors: NORMAL_COLORS,
+        };
+        assert!(
+            contrast_ratio(
+                history_secondary_text(true, palette),
+                palette.colors.selection
+            ) >= 4.5
+        );
+    }
 
     fn row(label: &str) -> HistoryRow {
         HistoryRow {

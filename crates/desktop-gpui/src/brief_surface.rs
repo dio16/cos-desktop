@@ -277,7 +277,9 @@ impl Shell {
     /// Open the central Brief surface and load the authenticated catalog.
     pub(super) fn brief_open_surface(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.brief_open {
+            self.brief_scroll.scroll_to_top_of_item(0);
             self.brief_goal_focus.focus(window, cx);
+            cx.notify();
             return;
         }
         self.brief_open = true;
@@ -287,6 +289,7 @@ impl Shell {
         self.brief_command = None;
         self.brief_catalog_epoch = None;
         self.brief_reset_field_inputs();
+        self.brief_scroll.scroll_to_top_of_item(0);
         self.brief_goal_focus.focus(window, cx);
         self.load_brief_catalog(cx);
         cx.notify();
@@ -600,14 +603,28 @@ impl Shell {
             &self.brief_reload_focus,
         ];
         let count = handles.len();
-        let current = handles.iter().position(|handle| handle.is_focused(window));
-        let next = match (current, forward) {
-            (Some(index), true) => (index + 1) % count,
-            (Some(0), false) => count - 1,
-            (Some(index), false) => index - 1,
-            (None, _) => 0,
-        };
-        handles[next].focus(window, cx);
+        let mut current = handles.iter().position(|handle| handle.is_focused(window));
+        for _ in 0..count {
+            let next = match (current, forward) {
+                (Some(index), true) => (index + 1) % count,
+                (Some(0), false) => count - 1,
+                (Some(index), false) => index - 1,
+                (None, _) => 0,
+            };
+            current = Some(next);
+            let Some(row) = self.brief_focus_rows[next] else {
+                continue;
+            };
+            if next < 2 {
+                // A draft may be taller than the viewport: reveal its label and start.
+                self.brief_scroll.scroll_to_top_of_item(row);
+            } else {
+                self.brief_scroll.scroll_to_item(row);
+            }
+            handles[next].focus(window, cx);
+            cx.notify();
+            return;
+        }
     }
 
     /// Render the central Brief surface (hidden unless open).
@@ -652,6 +669,9 @@ impl Shell {
                 .into_any_element(),
         );
 
+        let goal_row = children.len();
+        let direction_row = children.len();
+        let mut reload_row = None;
         match self.brief_catalog_state {
             BriefCatalogState::Idle | BriefCatalogState::Loading => {
                 children.push(
@@ -668,6 +688,7 @@ impl Shell {
                         .child(SharedString::from(label))
                         .into_any_element(),
                 );
+                reload_row = Some(children.len());
                 children.push(
                     div()
                         .id("brief-reload")
@@ -879,7 +900,8 @@ impl Shell {
             state,
             BriefState::Submitting { .. } | BriefState::Sent { .. }
         );
-        if matches!(state, BriefState::StaleRecipe) {
+        if reload_row.is_none() && matches!(state, BriefState::StaleRecipe) {
+            reload_row = Some(children.len());
             children.push(
                 div()
                     .id("brief-stale-reload")
@@ -907,7 +929,9 @@ impl Shell {
             );
         }
         let mut actions: Vec<AnyElement> = Vec::new();
-        if self.brief_command.is_some() {
+        let action_row = children.len();
+        let recheck_row = self.brief_command.is_some().then_some(action_row);
+        if recheck_row.is_some() {
             actions.push(
                 div()
                     .id("brief-recheck")
@@ -927,7 +951,8 @@ impl Shell {
             state,
             BriefState::Editing | BriefState::Unknown { .. } | BriefState::Rejected { .. }
         );
-        if !matches!(state, BriefState::Sent { .. }) {
+        let submit_row = (!matches!(state, BriefState::Sent { .. })).then_some(action_row);
+        if submit_row.is_some() {
             let create_denial = self.brief_create_capability_denial();
             let enabled = can_attempt
                 && !busy
@@ -1004,6 +1029,13 @@ impl Shell {
                     .into_any_element(),
             );
         }
+        self.brief_focus_rows = [
+            Some(goal_row),
+            Some(direction_row),
+            submit_row,
+            recheck_row,
+            reload_row,
+        ];
 
         div()
             .id("brief-surface")
@@ -1022,6 +1054,7 @@ impl Shell {
                 div()
                     .w(px(680.))
                     .max_h(px(720.))
+                    .track_scroll(&self.brief_scroll)
                     .p_4()
                     .flex()
                     .flex_col()
