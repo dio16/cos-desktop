@@ -1224,6 +1224,23 @@ mod tests {
     }
 
     #[test]
+    fn a_draft_entered_before_catalog_load_survives_and_reaches_the_payload() {
+        let mut form = BriefForm::new();
+        assert!(form.set_goal("夜の灯台"));
+        assert!(form.set_direction("霧と暖色の灯り"));
+        assert!(matches!(
+            form.request_submit(),
+            Err(BriefValidationError::EpochUnavailable)
+        ));
+
+        form.refresh_catalog(sample_catalog());
+        assert!(form.select_recipe(0));
+        let (_, payload, _) = form.validate().expect("valid draft");
+        assert_eq!(payload.objective_text, "夜の灯台");
+        assert_eq!(payload.text_prompt.as_deref(), Some("霧と暖色の灯り"));
+    }
+
+    #[test]
     fn goal_and_direction_bounds_follow_the_frozen_contract() {
         let mut form = form_with_recipe();
         assert_eq!(

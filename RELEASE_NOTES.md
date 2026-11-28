@@ -3,6 +3,11 @@
 - The central Artifact view now promotes authorized Runtime images from the initial
   thumbnail to a high-resolution preview matched to the viewport and display scale.
   Compare retains its existing preview policy; physical 1:1 is not enabled.
+- The new-task form accepts Goal and Creative Direction drafts while the Runtime
+  catalog is loading or unavailable. Reloading the catalog keeps both fields;
+  submitting a task still requires the authenticated catalog and capability.
+- Long Goal and Creative Direction text wraps inside the scrollable new-task
+  dialog so the complete draft can be reviewed before submission.
 - Tab and Shift+Tab scroll the new-task dialog to the focused field or action.
 - History keeps selected run and plan identifiers legible and exposes the local
   reopen result to accessibility tools.

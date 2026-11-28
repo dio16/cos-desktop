@@ -669,8 +669,88 @@ impl Shell {
                 .into_any_element(),
         );
 
+        // Draft text is local; only recipe selection and submission depend on the catalog.
         let goal_row = children.len();
+        children.push(
+            div()
+                .text_color(text_color)
+                .child("目的・テーマ（必須・8000文字まで）")
+                .into_any_element(),
+        );
+        let goal = SharedString::from(self.brief_form.goal());
+        children.push(
+            div()
+                .id("brief-goal")
+                .role(Role::TextInput)
+                .aria_label("目的・テーマ")
+                .aria_value(goal.clone())
+                .track_focus(&self.brief_goal_focus)
+                .relative()
+                .w_full()
+                .min_w_0()
+                .whitespace_normal()
+                .flex()
+                .items_center()
+                .px_2()
+                .py_1()
+                .border_1()
+                .border_color(rgb(colors.border))
+                .text_color(text_color)
+                .on_click(cx.listener(|this, _, window, cx| {
+                    this.brief_focus_field(BriefCompositionField::Goal, window, cx);
+                }))
+                .child(div().w_full().min_w_0().child(if goal.is_empty() {
+                    SharedString::from("何を達成するかを入力…")
+                } else {
+                    goal
+                }))
+                .child(div().absolute().size_full().child(BriefInputRegistration {
+                    entity: entity.clone(),
+                    focus: self.brief_goal_focus.clone(),
+                }))
+                .into_any_element(),
+        );
         let direction_row = children.len();
+        children.push(
+            div()
+                .text_color(text_color)
+                .child("方向性・詳細内容（任意・8000文字まで）")
+                .into_any_element(),
+        );
+        let direction = SharedString::from(self.brief_form.direction());
+        children.push(
+            div()
+                .id("brief-direction")
+                .role(Role::TextInput)
+                .aria_label("方向性・詳細内容")
+                .aria_value(direction.clone())
+                .track_focus(&self.brief_direction_focus)
+                .relative()
+                .w_full()
+                .min_w_0()
+                .whitespace_normal()
+                .flex()
+                .items_center()
+                .px_2()
+                .py_1()
+                .border_1()
+                .border_color(rgb(colors.border))
+                .text_color(text_color)
+                .on_click(cx.listener(|this, _, window, cx| {
+                    this.brief_focus_field(BriefCompositionField::Direction, window, cx);
+                }))
+                .child(div().w_full().min_w_0().child(if direction.is_empty() {
+                    SharedString::from("作風や盛り込みたい内容を入力…")
+                } else {
+                    direction
+                }))
+                .child(div().absolute().size_full().child(BriefInputRegistration {
+                    entity,
+                    focus: self.brief_direction_focus.clone(),
+                }))
+                .into_any_element(),
+        );
+
         let mut reload_row = None;
         match self.brief_catalog_state {
             BriefCatalogState::Idle | BriefCatalogState::Loading => {
@@ -729,74 +809,6 @@ impl Shell {
                         .into_any_element(),
                 );
             }
-            children.push(
-                div()
-                    .text_color(text_color)
-                    .child("目的（必須・8000文字まで）")
-                    .into_any_element(),
-            );
-            let goal = self.brief_form.goal().to_owned();
-            let goal_display = if goal.is_empty() {
-                SharedString::from("何を達成するかを入力…")
-            } else {
-                SharedString::from(goal)
-            };
-            children.push(
-                div()
-                    .id("brief-goal")
-                    .role(Role::TextInput)
-                    .aria_label("目的")
-                    .aria_value(goal_display.clone())
-                    .track_focus(&self.brief_goal_focus)
-                    .flex()
-                    .items_center()
-                    .px_2()
-                    .py_1()
-                    .border_1()
-                    .border_color(rgb(colors.border))
-                    .text_color(text_color)
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.brief_focus_field(BriefCompositionField::Goal, window, cx);
-                    }))
-                    .child(goal_display)
-                    .child(div().absolute().size_full().child(BriefInputRegistration {
-                        entity: entity.clone(),
-                        focus: self.brief_goal_focus.clone(),
-                    }))
-                    .into_any_element(),
-            );
-            children.push(
-                div()
-                    .text_color(text_color)
-                    .child("方向性（任意・8000文字まで）")
-                    .into_any_element(),
-            );
-            let direction = self.brief_form.direction().to_owned();
-            children.push(
-                div()
-                    .id("brief-direction")
-                    .role(Role::TextInput)
-                    .aria_label("方向性")
-                    .aria_value(SharedString::from(direction.clone()))
-                    .track_focus(&self.brief_direction_focus)
-                    .flex()
-                    .items_center()
-                    .px_2()
-                    .py_1()
-                    .border_1()
-                    .border_color(rgb(colors.border))
-                    .text_color(text_color)
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.brief_focus_field(BriefCompositionField::Direction, window, cx);
-                    }))
-                    .child(SharedString::from(direction))
-                    .child(div().absolute().size_full().child(BriefInputRegistration {
-                        entity: entity.clone(),
-                        focus: self.brief_direction_focus.clone(),
-                    }))
-                    .into_any_element(),
-            );
-
             let recipes = self
                 .brief_form
                 .catalog()
@@ -1047,13 +1059,17 @@ impl Shell {
             .flex()
             .justify_center()
             .items_start()
-            .pt_8()
+            .py_8()
+            .px_4()
             .bg(rgb(colors.background))
             .track_focus(&self.brief_focus)
             .child(
                 div()
-                    .w(px(680.))
-                    .max_h(px(720.))
+                    .id("brief-content")
+                    .w_full()
+                    .max_w(px(680.))
+                    .max_h(relative(1.))
+                    .overflow_y_scroll()
                     .track_scroll(&self.brief_scroll)
                     .p_4()
                     .flex()

@@ -157,7 +157,11 @@ Keep each result explicit and separate: `NOT_IMPLEMENTED`, `NOT_RUN`, and `NOT_M
 
 Native smoke and UI regression evidence are separate from Golden Creative Workflow acceptance. Golden Workflow is a product acceptance activity; native smoke does not complete or substitute for it. Likewise, fixture/mock verification is separate from Runtime caller acceptance. When an external Runtime evidence report exists, cite that report for Runtime claims; local test results alone cannot establish caller acceptance.
 
+For MP-NAV2 draft-input regression, open **新しいタスク** in disconnected Runtime mode. Enter distinct text in **目的・テーマ** and **方向性・詳細内容**, use Tab to move between them, and invoke **カタログを再読み込み**. Verify both values remain present and **提出** stays disabled. The `ui-model` test covers preserving those fields when a catalog arrives and mapping them to the outgoing payload after recipe selection; the disconnected smoke does not submit a task.
+
+For long-draft coverage, enter text that wraps in both Brief fields and pushes the bottom actions beyond the available height. Verify the dialog scrolls to the last draft line and the Submit control, the draft has no inserted wrap characters, and catalog reload still preserves both values.
 Scroll to the end of Direction, focus it, and press Shift+Tab: Goal must be visible before typing. Tab back to Direction and through the action rows; a control absent from the current form state must not consume a Tab stop.
+
 For MP-NAV3 and MP-FLOW1, use a loopback Runtime with an isolated copy containing only terminal tasks. Open an authorized history row, verify visible and accessibility reopen feedback and unchanged formal outcome, then search Flow with enough projected revisions to overflow the header region. Verify node and edge lists remain reachable.
 
 ### 6.1 MP-IMG5 local image viewer
