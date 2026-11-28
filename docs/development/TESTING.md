@@ -165,6 +165,8 @@ Scroll to the end of Direction, focus it, and press Shift+Tab: Goal must be visi
 For MP-NAV3 and MP-FLOW1, use a loopback Runtime with an isolated copy containing only terminal tasks. Open an authorized history row, verify visible and accessibility reopen feedback and unchanged formal outcome, then search Flow with enough projected revisions to overflow the header region. Verify node and edge lists remain reachable.
 With History showing the list, verify Tab and Shift+Tab stay in the dialog and skip absent paging actions. Activate Close by keyboard and verify that the invoking surface regains focus.
 
+For MP-AX2 command palette regression, open the palette with Ctrl+K and move through an enabled and an unavailable result with Tab and Shift+Tab. Verify native accessibility focus follows the highlighted result, while typed text still modifies the search. With no results, accessibility focus returns to the search field. Enter on an available result must open its destination; no screen-reader speech is established by the accessibility tree alone.
+
 ### 6.1 MP-IMG5 local image viewer
 
 Use `cargo run --locked --release -p cos-desktop --example image_viewer -- --fixture` for the explicitly labelled 2048×2048 RGB8 PNG experiment; use `--preview` instead to exercise the bounded preview-only capability. The source admission is unchanged: neither invocation qualifies 8K/16K full detail, Runtime acquisition or the production tiling adoption gates.

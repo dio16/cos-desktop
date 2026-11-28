@@ -526,6 +526,9 @@ impl Shell {
                 .id(("palette-row", slot))
                 .role(Role::ListItem)
                 .aria_label(SharedString::from(aria))
+                .when(is_active, |element| {
+                    element.aria_selected(true).aria_active_descendant()
+                })
                 .when(unavailable.is_some(), |element| {
                     element.aria_description(SharedString::from(
                         unavailable.clone().unwrap_or_default(),
@@ -656,6 +659,9 @@ impl Shell {
             .role(Role::Dialog)
             .aria_label("コマンドパレット")
             .key_context("CommandPalette")
+            // Keep the input and results inside the focused composite so the
+            // selected result can receive accessibility focus without taking input.
+            .track_focus(&self.palette_focus)
             .absolute()
             .top(px(72.0))
             .left(px(160.0))
@@ -718,7 +724,7 @@ impl Shell {
                     .role(Role::TextInput)
                     .aria_label("コマンド検索")
                     .aria_value(display.clone())
-                    .track_focus(&self.palette_focus)
+                    .when(active.is_none(), |element| element.aria_active_descendant())
                     .relative()
                     .px_3()
                     .py_2()
