@@ -152,6 +152,34 @@ impl Shell {
         cx.notify();
     }
 
+    pub(super) fn history_cycle_focus(
+        &self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        forward: bool,
+    ) {
+        let targets = [
+            Some(&self.history_list_focus),
+            self.history_older_mounted
+                .then_some(&self.history_older_focus),
+            self.history_reload_mounted
+                .then_some(&self.history_reload_focus),
+            Some(&self.history_close_focus),
+        ];
+        let mut mounted = targets.into_iter().flatten();
+        let count = mounted.clone().count();
+        let next = mounted
+            .clone()
+            .position(|handle| handle.is_focused(window))
+            .map_or(0, |index| {
+                (index + if forward { 1 } else { count - 1 }) % count
+            });
+        if let Some(target) = mounted.nth(next) {
+            target.focus(window, cx);
+            cx.notify();
+        }
+    }
+
     /// The current bounded history publication, when its authorization tag remains current.
     fn history_publication(&self) -> Option<Arc<HistoryPublication>> {
         let tagged = self.handle.as_ref()?.history().ok()?;
@@ -368,6 +396,8 @@ impl Shell {
         let list_focused = self.history_list_focus.is_focused(window);
         let notice = self.history_notice.clone();
         let presentation = presentation_for(view.task.as_deref(), &view, self.handle.is_some());
+        self.history_older_mounted = matches!(&presentation.older, OlderAction::Action(_));
+        self.history_reload_mounted = presentation.reload;
 
         let mut children: Vec<AnyElement> = Vec::new();
         children.push(
@@ -386,10 +416,16 @@ impl Shell {
                         .id("history-close")
                         .role(Role::Button)
                         .aria_label("履歴を閉じる")
+                        .key_context("HistoryDismiss")
+                        .track_focus(&self.history_close_focus)
                         .px_3()
                         .py_1()
                         .border_1()
-                        .border_color(rgb(colors.border))
+                        .border_color(rgb(if self.history_close_focus.is_focused(window) {
+                            colors.focus
+                        } else {
+                            colors.border
+                        }))
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.history_close_surface(window, cx);
                         }))

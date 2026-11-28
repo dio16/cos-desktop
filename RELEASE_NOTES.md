@@ -11,6 +11,7 @@
 - Tab and Shift+Tab scroll the new-task dialog to the focused field or action.
 - History keeps selected run and plan identifiers legible and exposes the local
   reopen result to accessibility tools.
+- History keeps keyboard focus in the dialog and supports closing it with Enter or Space.
 
 # COS Desktop v0.1.1 — unsigned portable release
 

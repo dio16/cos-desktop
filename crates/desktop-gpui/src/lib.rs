@@ -177,8 +177,8 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-tab", NextSurface, None),
         KeyBinding::new("tab", FocusNext, None),
         KeyBinding::new("shift-tab", FocusPrevious, None),
-        KeyBinding::new("enter", Activate, Some("!TaskRailInput && !TaskRailList && !FlowSearchInput && !FlowNodeList && !FlowEdgeList && !HistoryList && !HistoryOlder && !HistoryReload")),
-        KeyBinding::new("space", Activate, Some("!TaskRailInput && !TaskRailList && !FlowSearchInput && !FlowNodeList && !FlowEdgeList && !HistoryList && !HistoryOlder && !HistoryReload")),
+        KeyBinding::new("enter", Activate, Some("!TaskRailInput && !TaskRailList && !FlowSearchInput && !FlowNodeList && !FlowEdgeList && !HistoryList && !HistoryOlder && !HistoryReload && !HistoryDismiss")),
+        KeyBinding::new("space", Activate, Some("!TaskRailInput && !TaskRailList && !FlowSearchInput && !FlowNodeList && !FlowEdgeList && !HistoryList && !HistoryOlder && !HistoryReload && !HistoryDismiss")),
         KeyBinding::new("ctrl-d", Diagnostics, None),
         KeyBinding::new("enter", InspectorToggle, Some("InspectorSection")),
         KeyBinding::new("space", InspectorToggle, Some("InspectorSection")),
@@ -237,6 +237,8 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-r", BriefReload, Some("Brief")),
         KeyBinding::new("ctrl-h", HistoryOpen, None),
         KeyBinding::new("escape", HistoryClose, Some("History")),
+        KeyBinding::new("enter", HistoryClose, Some("HistoryDismiss")),
+        KeyBinding::new("space", HistoryClose, Some("HistoryDismiss")),
         KeyBinding::new("up", HistoryRowUp, Some("HistoryList")),
         KeyBinding::new("down", HistoryRowDown, Some("HistoryList")),
         KeyBinding::new("home", HistoryRowHome, Some("HistoryList")),
@@ -851,6 +853,9 @@ pub struct Shell {
     history_list_focus: FocusHandle,
     history_older_focus: FocusHandle,
     history_reload_focus: FocusHandle,
+    history_close_focus: FocusHandle,
+    history_older_mounted: bool,
+    history_reload_mounted: bool,
     /// Scroll position of the bounded history list, so the keyboard cursor is
     /// always inside the visible range instead of moving off-screen.
     history_scroll: ScrollHandle,
@@ -1219,6 +1224,9 @@ impl Shell {
             history_list_focus: cx.focus_handle().tab_index(40).tab_stop(true),
             history_older_focus: cx.focus_handle().tab_index(41).tab_stop(true),
             history_reload_focus: cx.focus_handle().tab_index(42).tab_stop(true),
+            history_close_focus: cx.focus_handle(),
+            history_older_mounted: false,
+            history_reload_mounted: false,
             history_scroll: ScrollHandle::new(),
             history_restore_focus: None,
             history_active: None,
@@ -5864,14 +5872,18 @@ impl Render for Shell {
                 this.advance_surface(cx);
             }))
             .on_action(cx.listener(|this, _: &FocusNext, window, cx| {
-                if this.brief_open {
+                if this.history_open {
+                    this.history_cycle_focus(window, cx, true);
+                } else if this.brief_open {
                     this.brief_cycle_focus(window, cx, true);
                 } else {
                     window.focus_next(cx);
                 }
             }))
             .on_action(cx.listener(|this, _: &FocusPrevious, window, cx| {
-                if this.brief_open {
+                if this.history_open {
+                    this.history_cycle_focus(window, cx, false);
+                } else if this.brief_open {
                     this.brief_cycle_focus(window, cx, false);
                 } else {
                     window.focus_prev(cx);

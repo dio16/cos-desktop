@@ -163,6 +163,7 @@ For long-draft coverage, enter text that wraps in both Brief fields and pushes t
 Scroll to the end of Direction, focus it, and press Shift+Tab: Goal must be visible before typing. Tab back to Direction and through the action rows; a control absent from the current form state must not consume a Tab stop.
 
 For MP-NAV3 and MP-FLOW1, use a loopback Runtime with an isolated copy containing only terminal tasks. Open an authorized history row, verify visible and accessibility reopen feedback and unchanged formal outcome, then search Flow with enough projected revisions to overflow the header region. Verify node and edge lists remain reachable.
+With History showing the list, verify Tab and Shift+Tab stay in the dialog and skip absent paging actions. Activate Close by keyboard and verify that the invoking surface regains focus.
 
 ### 6.1 MP-IMG5 local image viewer
 
