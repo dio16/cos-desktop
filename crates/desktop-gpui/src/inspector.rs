@@ -204,7 +204,7 @@ impl Shell {
             "候補は表示されていません".into()
         } else if viewed.available {
             SharedString::from(format!(
-                "閲覧中の候補（この画面での選択）: {viewed_label} — 正式採用ではありません。正式採用は実行基盤から通知されます。"
+                "閲覧中の候補（この画面での選択）: {viewed_label} — 閲覧先を変えても正式採用は変わりません。"
             ))
         } else {
             SharedString::from(format!(

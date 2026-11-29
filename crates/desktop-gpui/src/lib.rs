@@ -4255,7 +4255,7 @@ impl Render for Shell {
             viewed_label.clone()
         } else {
             SharedString::from(format!(
-                "閲覧中（この画面での選択）: {viewed_label} — 正式採用ではありません。正式採用は実行基盤から通知されます。"
+                "閲覧中（この画面での選択）: {viewed_label} — 閲覧先を変えても正式採用は変わりません。"
             ))
         };
         let side_a_exists = compare_pair.is_some() || pending_side_a.is_some();
