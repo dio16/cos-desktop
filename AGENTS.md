@@ -1,57 +1,69 @@
 # COS Desktop development rules
 
-The sole canonical product/UX design is [docs/architecture/COS_DESKTOP_PRODUCT_UX_ARCHITECTURE.md](docs/architecture/COS_DESKTOP_PRODUCT_UX_ARCHITECTURE.md). Preserve its semantics; record physical details/decisions in architecture docs and ADRs. Logical workspace diagrams do not authorize a monorepo. Read [Desktop Design Canon](docs/architecture/DESKTOP_DESIGN_CANON.md) for Desktop cross-layer authority/decision owners and [Desktop Design Contracts](docs/architecture/DESKTOP_DESIGN_CONTRACTS.md) for normative component behavior/API/failure/acceptance. The [Implementation Master Plan](docs/development/IMPLEMENTATION_MASTER_PLAN.md) is their **derived execution index** (readiness, gates, DAG, evidence), never a second design canon. Consult [README](README.md) for the document map. Binary package is `cos-desktop`; invoke quality/startup selectors with `-p cos-desktop`, not `-p desktop`.
+Applies throughout `cos-desktop`. Work on `dev`. Preserve user edits; reconcile `origin/dev` without force-pushing or rewriting history. Do not create task, repair or review branches. The [development branch policy](docs/integration/REFINE_TASKERN_EXECUTION_BOUNDARY.md#development-branch) supersedes older branch instructions.
 
-## Scope and authority
+## Choose the source for the change
 
-- Desktop owns GPUI shell, presentation, UI Model, app-core, cos-client, media presentation/cache, OS/window integration, diagnostics/accessibility/performance and independent release lifecycle.
-- The separate COS Runtime repository owns REOS/COS Domain, Task semantics, DMLG/GraphRevision, immutable ExecutionPlan, workers, CAS/artifact canonical identity, Evaluation/Evidence/Refinement/Provenance/Knowledge, Formal Outcome, persistence, future cosd and protocol server/canonical projections.
-- No COS semantics in UI: never derive Task Status, evaluation truth, best/winner, formal selection/outcome, GraphRevision, plan, artifact identity or stop completion locally.
-- No direct Runtime DB/artifact DB/internal config access, internal crate/path dependency, submodule, nested repository, merged release/history or hardcoded internal Python launcher.
-- No cross-repository mutation without a separate explicit task. The Runtime source checkout is for inspection/development discovery only unless integration testing is explicitly authorized.
-- Documentation preparation does not authorize bootstrap implementation. New implementation requires a new explicit instruction; this file is not permission to begin it.
+Use the relevant section, not the entire documentation set. [README](README.md) indexes the rest.
 
-## Dependencies
+| When changing… | Consult… |
+| --- | --- |
+| Product behavior or UX | [Product/UX architecture](docs/architecture/COS_DESKTOP_PRODUCT_UX_ARCHITECTURE.md), the sole product/UX authority |
+| Ownership, cross-layer decisions or physical design | [Desktop Design Canon](docs/architecture/DESKTOP_DESIGN_CANON.md); record decisions in architecture docs or ADRs |
+| Component behavior, API, failure handling or acceptance | The matching `DC-MP-*` in [Desktop Design Contracts](docs/architecture/DESKTOP_DESIGN_CONTRACTS.md) |
+| Readiness, dependencies, decision gates or evidence | The matching task in the [Implementation Master Plan](docs/development/IMPLEMENTATION_MASTER_PLAN.md); this is a derived index, not design authority |
+| Runtime integration | [Desktop Protocol](docs/architecture/DESKTOP_PROTOCOL.md) and [protocol ownership](docs/integration/PROTOCOL_OWNERSHIP.md) |
+| Crate dependencies | [Dependency rules](docs/architecture/DEPENDENCY_RULES.md), the sole direct-edge allowlist; change it and `scripts/check_dependency_rules.py` together |
 
-Responsibility order: `cos-desktop` binary → desktop-gpui → ui-model → app-core → cos-client → desktop-protocol. It is not adjacency-only. The sole direct dependency allowlist is [DEPENDENCY_RULES.md](docs/architecture/DEPENDENCY_RULES.md), including normal/build/dev/target-specific edges; `scripts/check_dependency_rules.py` enforces it in CI/local gates. Follow that table; update its checker together, never copy an independent table here. No cycles. No needless type re-export chains or duplicate Domain definitions.
+For design changes, update the authorized owning document **first**, then affected plan cards, status, DAG and crosswalks in the same change. Each MP task links exactly one DC-MP contract. Never introduce behavior only in the plan. Update relevant docs when contracts or commands change.
 
-GPUI and texture/resource management remain at desktop-gpui/binary startup boundary. ui-model and app-core are GPUI-free; cos-client is GPUI/UI-model/COS-internal-free; desktop-protocol has no higher-layer or Domain dependencies. UI Runtime operations go through app-core, never directly to cos-client. Direct DTO imports from desktop-protocol are permitted by the table and do not authorize Runtime calls. Introduce media/platform only with real responsibilities, never empty crates.
+## Authority and stop conditions
 
-## State, protocol and safety
+- Documentation or bootstrap preparation does not authorize implementation. Respect each user-gated stop; wait for explicit permission for the next step.
+- The separate Runtime checkout is for read-only discovery. Integration tests require explicit authorization; cross-repository edits require a separate explicit task. No monorepo, nested repository, submodule, shared release history, internal path dependency, hardcoded Python launcher or direct access to Runtime databases, artifacts or internal configuration.
+- `main` promotion, release, GitHub repository creation or visibility changes, and privileged environment changes require separate authorization. A push to `dev` is not acceptance.
+- Keep credentials, private evidence and sensitive metadata out of projections, logs, diagnostics, crash reports and review submissions.
 
-- Separate typed local presentation state from read-only Domain projections. Viewed and Compare Selected are local; Best-so-far and Formal Selected are Runtime projections.
-- Task Status, Inner Phase, Iteration, Artifact Availability, Connection and Formal Outcome are independent axes. Desktop disconnect is not Task failure; Stop sent/accepted is not Stop completion.
-- Protocol-first integration: contract → server → client → compatibility → migration. Future desktop-protocol Rust types are bootstrap's single machine-readable source; generated schemas are derivatives. Existing Runtime contracts/validation/identity remain authoritative behind adapters.
-- Implement atomic snapshot/subscription and bounded resync/replay per [Protocol Draft](docs/architecture/DESKTOP_PROTOCOL.md), not separately raced fetch/subscribe. Never unsafe automatic command retry after lost response.
-- Fixture mode must be explicit and visible. No automatic fallback to mock after connection failure; mock success is not real runtime success. Components cannot read fixture files; scripted provider must not reimplement Domain transitions. No fake successful stubs for unsupported features.
-- Main-thread non-blocking: input/layout/paint/focus/small updates only; IPC, serialization, media decode, graph layout, filesystem/network/search/thumbnail work runs in background with bounded cancellation-aware queues.
-- No control-plane binary/base64 images. Treat media/metadata as untrusted. No arbitrary path descriptor, metadata execution, plaintext credentials or secrets in projections/logs/diagnostics/crash reports. Server validates commands; disabled UI is not access control.
+## Desktop invariants
 
-## Development workflow
+- Desktop owns presentation, local state, client integration, media cache, OS/window behavior, accessibility, diagnostics, performance and its own release lifecycle. Runtime owns Domain semantics, persistence, canonical projections, graph revisions, immutable plans, workers, artifact identity, evaluation, evidence, refinement, provenance, knowledge and formal outcomes.
+- Viewed and Compare Selected are local. Never derive Best-so-far, Formal Selected, Task Status, evaluation truth or stop completion. Keep status, phase, iteration, artifact availability, connection and outcome independent. Disconnect is not failure; Stop sent or accepted is not completion.
+- Keep GPUI and textures at the `desktop-gpui`/binary boundary. `ui-model` and `app-core` are GPUI-free. `cos-client` has no GPUI, UI model or Runtime internals. `desktop-protocol` has no higher-layer or Domain dependencies. UI Runtime operations go through `app-core`; allowed DTO imports do not authorize direct calls.
+- Check normal, build, dev and target-specific edges against the allowlist, not layer adjacency. No cycles, duplicate Domain definitions, needless type re-exports or empty crates.
+- Integrate contract → server → client → compatibility → migration. Rust `desktop-protocol` types own bootstrap wire schemas; generated schemas are derivatives. Runtime validation and identity remain authoritative. Use atomic snapshot/subscription and bounded resync/replay. Never automatically retry an unsafe command after a lost response.
+- Fixture mode must be explicit and visible. No fallback after connection failure, component fixture-file reads, scripted Domain transitions or fake success for unsupported features.
+- Keep only input, layout, paint, focus and small updates on the main thread. Use bounded, cancellation-aware background work for IPC, serialization, decoding, graph layout, filesystem, network, search and thumbnails.
+- Treat media and metadata as untrusted. No binary/base64 images on the control plane, arbitrary path descriptors or metadata execution. The server validates commands; disabled UI is not authorization.
+- Use meaningful public types. No panic as normal control flow, casual `unwrap`/`expect`, unresolved warnings or unnecessary lint frameworks. Own-code `unsafe_code = "forbid"` exceptions require architecture review, narrow scope and documented safety proof; this is not a guarantee about dependencies.
 
-- Work directly on `dev` for implementation, repairs, evidence, documentation, commits and push; do not create feature/task/review branches. Follow the Caller-adopted [development-branch policy](docs/integration/REFINE_TASKERN_EXECUTION_BOUNDARY.md#development-branch). This supersedes historical branch-creation and separate-dev-integration instructions. Check the worktree and reconcile `origin/dev` without discarding changes or force-pushing; push the exact candidate to `origin/dev` before each Tern review. Refine's independent detached verification checkout remains required. `main` promotion/release still needs separate explicit authority.
-- Follow [the storage-bounded build workflow](docs/development/BUILD_AND_RUN.md#410-storage-bounded-development-workflow-2026-10-23): use `cargo check` or `quality.ps1 -CheckOnly` during the edit loop, one ordinary local target, and the unchanged full quality/Native route at completion. Independent Gate targets remain isolated; finish the [terminal retention procedure](docs/integration/REFINE_TASKERN_EXECUTION_BOUNDARY.md#build-storage-and-terminal-retention) within the Caller grant instead of accumulating targets/toolchain copies. No blanket deletion of build trees, paused-task executables or immutable evidence.
-- Gate-only source retention: `work/repo` is temporary verification scratch, not a second permanent source/evidence archive. For a newly authorized successful Gate, MUST plan and finish the [successful-Gate workspace disposal procedure](docs/integration/REFINE_TASKERN_EXECUTION_BOUNDARY.md#successful-gate-workspace-disposal): retain the pinned Git source and durable private evidence, check native status/inspect/verify, remove only the approved exact workspace, then verify evidence integrity again. Refine 0.3.1 does not do this automatically.
-- Never apply that disposal rule to failed/cancelled/interrupted/nonterminal/quarantined/cleanup-incomplete workspaces, delegated executions or Refinement sessions. Missing deletion authority, retained Git objects, evidence, process cleanup or producer compatibility means HOLD for the storage step, not deletion, another full copy, a new Gate or a rewritten receipt. No retrospective bulk cleanup or private-history publication follows from the rule.
-- Follow the [Taskern / Refine boundary](docs/integration/REFINE_TASKERN_EXECUTION_BOUNDARY.md) and current `taskern`, `refine`, `tern-chatgpt-review` Skills. Read only needed operation/reference guidance; installed binary contracts and actual CLI discovery outrank historical examples. Record Skill discovery, loading, invocation and execution separately. Missing/stale capability is a reported blocker, never a simulated success.
-- Standard flow: Taskern-derived plan/context → existing Coding Agent implementation/test → candidate commit → Refine 0.3 independent Gate → Tern review → separate Caller acceptance. Refine must not start a second implementation agent for this flow. Repair in the same Agent session; every changed candidate gets a new pinned commit and explicitly authorized Gate within the finite Caller grant.
-- Taskern owns deterministic planning-contract/context validation, not implementation or acceptance. Its existing `adapt` emits delegated `TaskRequest`, not `GateRequest`; do not reuse old Refine execution requests as Gates, weaken DC acceptance or forbid independent regression tests.
-- Gate checks a full pinned commit in an independent detached checkout; dirty/untracked source is excluded and FROZEN_WORKTREE is HOLD. Native preflight UNKNOWN/FAIL and exit 0 are not PASS. Gate success, stored integrity, external review and Caller acceptance are distinct; reconcile lost responses by accepted Gate ID before any new dispatch.
-- Preserve candidate/request/evidence correlation, checks/logs/cleanup, budgets, review and disposition. Use the existing Tern conversation and review to 0 BLOCKING / 0 ACTIONABLE NON-BLOCKING / 0 EXCESSIVE, or HOLD; protect private data before submission. A candidate on `dev` is not product acceptance. No automatic retry, per-task orchestration framework, main merge or release permission follows.
-- MP-COR1 is completed by its historical Caller acceptance, not a Refine 0.3 Gate; original records are [retained privately](docs/development/evidence/README.md#historical-records). Each user-gated step stops at completion and awaits the next explicit instruction. Documentation/workflow preparation does not authorize product code or change DD/RC/R0/UX/video approval conditions.
+## Verify the change
 
-## Completion and quality
+Run from the repository root. The binary package selector is `-p cos-desktop`, not `-p desktop`.
 
-Test affected observable behavior before completion. For subsequent code work require fmt, dependency structure/allowlist check, clippy, tests, build and real native startup smoke as specified in [TESTING.md](docs/development/TESTING.md):
+| Scope | Required checks |
+| --- | --- |
+| Documentation | Run `python -B scripts/check_plan_ledger.py --self-test` (includes the live ledger). Verify contract↔task coverage, decision gates, relative links and DAG. Check changed links and anchors separately. |
+| Code during development | Use `cargo check` or `pwsh scripts/quality.ps1 -CheckOnly` with one ordinary local target. This does not establish completion. |
+| Code at completion | Test affected observable behavior. Run `pwsh scripts/quality.ps1` for formatting, metadata, dependency checks including self-test, ledger, Clippy, tests and build. Separately verify real Windows native startup per [Testing](docs/development/TESTING.md). |
 
-```text
-cargo fmt --all -- --check
-cargo metadata --locked --no-deps --format-version 1
-cargo clippy --locked --workspace --all-targets -- -D warnings
-cargo test --locked --workspace
-cargo build --locked --workspace
-```
+[Quality script](scripts/quality.ps1) defines gate commands and order. Metadata alone does not enforce dependencies. Follow the [storage-bounded build workflow](docs/development/BUILD_AND_RUN.md#410-storage-bounded-development-workflow-2026-10-23); never blanket-delete targets, paused executables or immutable evidence.
 
-These commands are implemented gates for code work (native startup smoke verified separately on Windows). Metadata alone does not enforce the custom allowlist; also run the dependency checker and its self-test: `python -B scripts/check_dependency_rules.py --self-test` and `python -B scripts/check_dependency_rules.py`. `pwsh scripts/quality.ps1` runs gates 1–5 in documented order. No warnings left unresolved, no panic as normal control flow, no casual unwrap/expect, meaningful public types, no unnecessary lint framework. Own-code unsafe is prohibited by default (`unsafe_code = "forbid"` in workspace/package lints); any necessary exception needs explicit architecture review, narrow scope and documented safety proof before use. Third-party unsafe is not claimed to be eliminated.
+## Candidate verification and review
 
-Design change order (mandatory): update the single owning Product Canon/ADR/Protocol/Design Canon/Design Contract through its authorized owner **first**, then update derivative implementation-plan task cards/status/DAG/crosswalks in the same change. Never add or change a behavioral requirement solely in the plan; each MP task must link exactly one DC-MP contract. Do not infer DD-01, UX, R0, video or Runtime approval from design freeze, a plan label or fixture evidence. Verify contract↔task link completeness, decision gates, relative links and DAG after any docs edit. Update architecture/ADR/development docs when contracts or actual commands change. Label Observed, Accepted, Proposed, Deferred accurately. Never call unverified behavior successful; CI build is not window startup, fixture recovery is not real Task survival, and technical bootstrap is not product UX approval. Full Artifact/Compare/Flow work requires separate operable prototype and UX validation. Bootstrap includes local commits and Cargo.lock; LICENSE/NOTICE are now Apache-2.0/Copyright 2026 dio by explicit approval. GitHub creation, visibility and privileged environment changes still require their own authorization/decision. Create BOOTSTRAP_REPORT.md only with actual implementation evidence.
+Follow the [Taskern / Refine boundary](docs/integration/REFINE_TASKERN_EXECUTION_BOUNDARY.md) and current `taskern`, `refine` and `tern-chatgpt-review` skills for the operation. Installed contracts and CLI discovery outrank historical examples. Record discovery, loading, invocation and execution separately. Report missing or stale capabilities as blockers.
+
+1. Taskern validates the plan/context, not implementation or acceptance. `adapt` produces a delegated `TaskRequest`, not a `GateRequest`. Keep contract acceptance and independent regression tests intact.
+2. The same coding agent implements, tests, commits and repairs. Do not start a second implementation agent through Refine. Each changed candidate needs a new pinned commit and an explicitly authorized independent Gate within the finite Caller grant.
+3. Refine verifies the full commit in an isolated detached checkout and target. Dirty/untracked source is excluded. `FROZEN_WORKTREE` means HOLD. Native UNKNOWN/FAIL or exit 0 alone is not PASS. Resolve lost responses by accepted Gate ID before dispatch; no automatic retry or per-task orchestration framework.
+4. Push the exact candidate to `origin/dev` before each Tern review. Use the existing conversation. Require 0 BLOCKING / 0 ACTIONABLE NON-BLOCKING / 0 EXCESSIVE or HOLD. Gate success, evidence integrity, external review and Caller acceptance are separate decisions.
+5. Preserve candidate/request/evidence correlation, checks, logs, cleanup, budgets, review and disposition. Complete [terminal retention](docs/integration/REFINE_TASKERN_EXECUTION_BOUNDARY.md#build-storage-and-terminal-retention) within the grant.
+
+For newly authorized successful Gates, plan and complete [workspace disposal](docs/integration/REFINE_TASKERN_EXECUTION_BOUNDARY.md#successful-gate-workspace-disposal). Retain pinned Git source and private evidence. Check native status/inspect/verify, remove only the approved exact `work/repo`, then verify integrity again. Do not assume automatic cleanup.
+
+Never apply disposal to failed, cancelled, interrupted, nonterminal, quarantined or cleanup-incomplete workspaces, delegated executions or Refinement sessions. Missing authority, retained objects, evidence, process cleanup or producer compatibility means HOLD for storage. Do not substitute a new copy, Gate, rewritten receipt, bulk cleanup or publication.
+
+## Evidence and acceptance
+
+- Distinguish Observed, Accepted, Proposed and Deferred. A build is not window startup, fixture recovery is not real Task survival, and bootstrap is not UX approval. Do not infer DD-01, UX, R0, video or Runtime approval from design freeze or plan labels.
+- Full Artifact/Compare/Flow work needs a separate operable prototype and UX validation. MP-COR1 remains a [historical Caller acceptance](docs/development/evidence/README.md#historical-records), not a Refine 0.3 Gate.
+- Bootstrap includes local commits and `Cargo.lock`. Preserve approved Apache-2.0 LICENSE/NOTICE and Copyright 2026 dio. Create `BOOTSTRAP_REPORT.md` only with actual implementation evidence.
