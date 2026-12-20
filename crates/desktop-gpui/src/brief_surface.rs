@@ -595,42 +595,35 @@ impl Shell {
         if !self.brief_open {
             return;
         }
-        let handles = [
-            &self.brief_goal_focus,
-            &self.brief_direction_focus,
-            &self.brief_submit_focus,
-            &self.brief_recheck_focus,
-            &self.brief_reload_focus,
-        ];
-        let count = handles.len();
-        let mut current = handles.iter().position(|handle| handle.is_focused(window));
-        for _ in 0..count {
-            let next = match (current, forward) {
-                (Some(index), true) => (index + 1) % count,
-                (Some(0), false) => count - 1,
-                (Some(index), false) => index - 1,
-                (None, _) => 0,
-            };
-            current = Some(next);
-            let Some(row) = self.brief_focus_rows[next] else {
-                continue;
-            };
-            if next < 2 {
-                // A draft may be taller than the viewport: reveal its label and start.
-                self.brief_scroll.scroll_to_top_of_item(row);
-            } else {
-                self.brief_scroll.scroll_to_item(row);
-            }
-            handles[next].focus(window, cx);
-            cx.notify();
+        let count = self.brief_focus_rows.len();
+        if count == 0 {
             return;
         }
+        let current = self
+            .brief_focus_rows
+            .iter()
+            .position(|(handle, _)| handle.is_focused(window));
+        let next = match (current, forward) {
+            (Some(index), true) => (index + 1) % count,
+            (Some(0), false) => count - 1,
+            (Some(index), false) => index - 1,
+            (None, _) => 0,
+        };
+        let (handle, row) = &self.brief_focus_rows[next];
+        if next < 2 {
+            self.brief_scroll.scroll_to_top_of_item(*row);
+        } else {
+            self.brief_scroll.scroll_to_item(*row);
+        }
+        handle.focus(window, cx);
+        cx.notify();
     }
 
     /// Render the central Brief surface (hidden unless open).
     pub(super) fn brief_overlay(
         &mut self,
         palette: crate::contrast::Palette,
+        window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         if !self.brief_open {
@@ -751,6 +744,14 @@ impl Shell {
                 .into_any_element(),
         );
 
+        self.brief_focus_rows.clear();
+        self.brief_focus_rows.extend([
+            (self.brief_goal_focus.clone(), goal_row),
+            (self.brief_direction_focus.clone(), direction_row),
+        ]);
+        if !matches!(self.brief_catalog_state, BriefCatalogState::Loaded) {
+            self.brief_recipe_focus.clear();
+        }
         let mut reload_row = None;
         match self.brief_catalog_state {
             BriefCatalogState::Idle | BriefCatalogState::Loading => {
@@ -812,7 +813,7 @@ impl Shell {
             let recipes = self
                 .brief_form
                 .catalog()
-                .map(|catalog| catalog.recipes.clone())
+                .map(|catalog| catalog.recipes.as_slice())
                 .unwrap_or_default();
             let selected = self.brief_form.selected_recipe();
             children.push(
@@ -821,19 +822,29 @@ impl Shell {
                     .child("レシピ")
                     .into_any_element(),
             );
+            self.brief_recipe_focus
+                .resize_with(recipes.len(), || cx.focus_handle());
             for (index, recipe) in recipes.iter().enumerate() {
+                let focus = &self.brief_recipe_focus[index];
+                self.brief_focus_rows.push((focus.clone(), children.len()));
                 let active = selected == Some(index);
                 let label = SharedString::from(recipe.label.clone());
+                let focused = focus.is_focused(window);
                 children.push(
                     div()
                         .id(("brief-recipe", index))
                         .role(Role::Button)
                         .aria_label(label.clone())
                         .aria_selected(active)
+                        .track_focus(focus)
                         .px_2()
                         .py_1()
-                        .border_1()
-                        .border_color(rgb(if active { colors.focus } else { colors.border }))
+                        .border(if focused { px(2.) } else { px(1.) })
+                        .border_color(rgb(if active || focused {
+                            colors.focus
+                        } else {
+                            colors.border
+                        }))
                         .text_color(text_color)
                         .on_click(cx.listener(move |this, _, _, cx| {
                             if this.brief_form.select_recipe(index) {
@@ -1041,13 +1052,15 @@ impl Shell {
                     .into_any_element(),
             );
         }
-        self.brief_focus_rows = [
-            Some(goal_row),
-            Some(direction_row),
-            submit_row,
-            recheck_row,
-            reload_row,
-        ];
+        for (handle, row) in [
+            (&self.brief_submit_focus, submit_row),
+            (&self.brief_recheck_focus, recheck_row),
+            (&self.brief_reload_focus, reload_row),
+        ] {
+            if let Some(row) = row {
+                self.brief_focus_rows.push((handle.clone(), row));
+            }
+        }
 
         div()
             .id("brief-surface")

@@ -839,7 +839,8 @@ pub struct Shell {
     brief_direction_focus: FocusHandle,
     brief_focus: FocusHandle,
     brief_scroll: ScrollHandle,
-    brief_focus_rows: [Option<usize>; 5],
+    brief_focus_rows: Vec<(FocusHandle, usize)>,
+    brief_recipe_focus: Vec<FocusHandle>,
     /// IME caret/marked state per Brief text field. The Goal and the Creative
     /// Direction never share a caret: routing by the focused field alone left a
     /// selection from the other field behind, and the next character sliced
@@ -1216,7 +1217,8 @@ impl Shell {
             brief_direction_focus: cx.focus_handle().tab_index(41).tab_stop(true),
             brief_focus: cx.focus_handle().tab_index(39).tab_stop(true),
             brief_scroll: ScrollHandle::new(),
-            brief_focus_rows: [None; 5],
+            brief_focus_rows: Vec::new(),
+            brief_recipe_focus: Vec::new(),
             brief_goal_input: BriefFieldInput::default(),
             brief_direction_input: BriefFieldInput::default(),
             history_open: false,
@@ -5830,7 +5832,7 @@ impl Render for Shell {
         );
 
         let palette_overlay = self.palette_overlay(&palette_facts, palette, cx);
-        let brief_overlay = self.brief_overlay(palette, cx);
+        let brief_overlay = self.brief_overlay(palette, window, cx);
         let history_overlay = self.history_overlay(palette, window, cx);
 
         div()
@@ -5890,6 +5892,26 @@ impl Render for Shell {
                 }
             }))
             .on_action(cx.listener(|this, _: &Activate, window, cx| {
+                if this.brief_open {
+                    if let Some(index) = this
+                        .brief_recipe_focus
+                        .iter()
+                        .position(|handle| handle.is_focused(window))
+                    {
+                        if this.brief_form.select_recipe(index) {
+                            cx.notify();
+                        }
+                    } else if this.brief_submit_focus.is_focused(window) {
+                        this.brief_submit(cx);
+                    } else if this.brief_reload_focus.is_focused(window) {
+                        this.brief_reload_catalog(cx);
+                    } else if this.brief_recheck_focus.is_focused(window) {
+                        this.brief_check_receipt(cx);
+                    } else {
+                        cx.propagate();
+                    }
+                    return;
+                }
                 if let Some(index) = this.surface_focus.iter().position(|f| f.is_focused(window)) {
                     this.navigate(Surface::ALL[index], cx);
                 }
