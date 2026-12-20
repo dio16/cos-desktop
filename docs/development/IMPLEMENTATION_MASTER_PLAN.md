@@ -5287,6 +5287,21 @@ SecretValue` are all refused; existing redactor behavior is unchanged.
 - **Internal review:** `abf2310` PASS WITH NOTES, 0 BLOCKING / 0 ACTIONABLE NON-BLOCKING / 3 NIT (both+Compare unit case missing; no native observation at review time — supplied by this matrix; test constants duplicate production strings). The evidence re-review closed the one ACTIONABLE (the lock/cleanup claim is now bound to the published `native-cleanup.txt` observation: acquisition observed, release not observed, absent at the post-run check, no evidence-binary process, one unrelated lane process untouched) and returned PASS, 0 BLOCKING / 0 ACTIONABLE / 1 residual NIT (the `process_path_matches` field name is ambiguous); the NIT is logged and does not gate.
 - **Not claimed:** Runtime Task survival, crash-before-quit latest-change durability, DD-23 topology/mixed-DPI, live revoke/regrant, canonical/credential/media data. **Evidence:** [rec3-matrix-latest](evidence-published/rec3-matrix-latest/session.json).
 
+**MP-REC3 — Observed, 2026-12-20 (one isolated Windows run).** A release
+Desktop submitted one Krea2 still. After the persisted provider receipt
+matched the running ComfyUI prompt, the Runtime process tree was terminated.
+The original Desktop withheld data, then reconnected automatically after
+one Runtime restart. The provider stayed running. Lease 1 was reclaimed;
+lease 2 handed off the artifact and was released. One prompt, one provider
+receipt, one handoff. The 1,250,212-byte PNG matched the receipt digest and
+length and was byte-identical to the stored blob. The same window showed
+`COMPLETED`; opening C1 displayed the authorized preview. Runtime recorded
+`SUCCESS_ACCEPT` and technical `PASS`. Inner phase still showed `RUNNING`;
+no evaluation evidence rows were available. Both isolated ports closed.
+This working-tree observation covers the recovery change published in
+Runtime `8fb91b0c`, not an isolated commit Gate, provider restart,
+semantic qualification, or product acceptance.
+
 ### 19.302 MP-INS1 native switch and identity-clearing observation (2026-11-08)
 
 - **Authority and scope:** task-7 under the Caller goal; no external reviewer. Evidence only: no product/test source changed because every native row matched the contract. The release binary was built from a clean detached `abf2310` worktree with an external target (sha256 `ff55b72b…`, 19,235,328 B); fixture `task-184` worktree-CRLF sha256 `db1cfc80…` (git blob `09eb2bbe3d2b0eb8f0eb0319dbe6aba8b1c4560053fe7d159628e8d43858ff14`); window 1296×839 at 96 DPI.
