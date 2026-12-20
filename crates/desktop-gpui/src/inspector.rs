@@ -506,18 +506,29 @@ impl Shell {
                 panel = panel.child(details);
                 continue;
             }
+            let mut detail_index = 0usize;
             for entry in section.entries.iter() {
                 if let Some(heading) = &entry.heading {
                     details = details.child(
                         body_text
                             .clone()
                             .apply(div())
+                            .id(("inspector-entry-heading", detail_index))
+                            .role(Role::Label)
+                            .aria_value(SharedString::from(Arc::clone(heading)))
                             .child(SharedString::from(Arc::clone(heading))),
                     );
+                    detail_index += 1;
                 }
                 for field in entry.fields.iter() {
                     details = details.child(
                         div()
+                            .id(("inspector-entry-field", detail_index))
+                            .role(Role::Label)
+                            .aria_value(SharedString::from(format!(
+                                "{}: {}",
+                                field.label, field.value
+                            )))
                             .flex()
                             .gap_2()
                             .child(
@@ -548,6 +559,7 @@ impl Shell {
                                     .child(SharedString::from(Arc::clone(&field.value))),
                             ),
                     );
+                    detail_index += 1;
                 }
             }
             panel = panel.child(details);

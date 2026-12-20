@@ -467,7 +467,7 @@ fn candidate_sections(
     };
 
     let evidence = if evidence_groups.is_empty() {
-        SectionView::absent(Section::Evidence, "選択中の候補に判断の根拠はありません。")
+        SectionView::absent(Section::Evidence, "この候補の判断根拠は未受信です。")
     } else {
         SectionView::available(
             Section::Evidence,
@@ -594,6 +594,10 @@ fn evaluation_entry(evaluation: &EvaluationSnapshot, index: usize) -> Entry {
                 }
                 desktop_protocol::EvaluationDecision::Unknown(raw) => raw.as_str(),
             },
+        ),
+        Field::new(
+            "評価対象の候補",
+            evaluation.candidate_ref.candidate_id.as_str(),
         ),
         Field::new("評価主体", evaluation.authority.as_str()),
         Field::new("確信度", confidence),

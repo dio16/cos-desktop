@@ -2629,6 +2629,10 @@ mod tests {
             "the first projection places the viewed candidate second"
         );
         let view_z = first.inspector.view(Some(&z.candidate_ref));
+        assert_eq!(
+            field_value(&view_z.sections[1], "評価対象の候補").as_deref(),
+            Some(z.candidate_ref.candidate_id.as_str())
+        );
         assert!(
             view_z.sections[1]
                 .entries
