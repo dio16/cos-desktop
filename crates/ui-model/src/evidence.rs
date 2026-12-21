@@ -304,7 +304,9 @@ impl EvidenceDetailCache {
 
     /// The materialized detail for one evaluation, without building one.
     pub fn get(&self, evaluation_ref: &EvaluationId) -> Option<&EvidenceDetail> {
-        self.entries.get(evaluation_ref)
+        self.entries
+            .get(evaluation_ref)
+            .map(|cached| &cached.detail)
     }
 
     /// Number of materialized details.
@@ -525,6 +527,40 @@ mod tests {
         assert_eq!(detail.rows[0].summary_text.as_ref(), "metric evidence");
         assert_eq!(detail.rows[0].detail_text.as_ref(), "authorized detail");
         assert_eq!(detail.projected_detail_count, 1);
+    }
+
+    #[test]
+    fn withdrawal_hides_bodies_even_without_a_revision_change() {
+        let id = EvaluationId::fixture("evaluation/a");
+        let mut projected = record("evidence/a", EvidenceStatus::Available);
+        projected.summary = Some("private summary".into());
+        projected.detail = Some("private detail".into());
+        let allowed = source(1, vec![projected.clone()]);
+        let mut cache = EvidenceDetailCache::default();
+        for status in [
+            EvidenceStatus::Forbidden,
+            EvidenceStatus::Missing,
+            EvidenceStatus::Unknown("FUTURE".into()),
+        ] {
+            projected.status = status;
+            let denied = source(1, vec![projected.clone()]);
+            let open = cache.request(&allowed, &id).expect("available");
+            assert!(open.rows[0].ax_label.contains("private detail"));
+            assert_eq!(cache.sync(Some(&denied)), 1);
+            assert!(cache.get(&id).is_none());
+            cache.request(&allowed, &id);
+            let updated = cache.request(&denied, &id).expect("status row");
+            assert_eq!(updated.projected_summary_count, 0);
+            assert_eq!(updated.projected_detail_count, 0);
+            let row = &updated.rows[0];
+            assert_eq!(
+                row.state,
+                EvidenceDisplayState::from_wire(&projected.status)
+            );
+            assert!(!row.ax_label.contains("private"));
+            assert_eq!(row.summary_text.as_ref(), super::SUMMARY_NOT_PROJECTED);
+            assert_eq!(row.detail_text.as_ref(), super::DETAIL_NOT_PROJECTED);
+        }
     }
 
     #[test]
