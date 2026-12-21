@@ -236,7 +236,19 @@ pub struct EvidenceDetail {
 /// [`Self::request`] is the only constructor of row views.
 #[derive(Debug, Default)]
 pub struct EvidenceDetailCache {
-    entries: BTreeMap<EvaluationId, EvidenceDetail>,
+    entries: BTreeMap<EvaluationId, CachedDetail>,
+}
+
+#[derive(Debug)]
+struct CachedDetail {
+    group: EvidenceGroupSource,
+    detail: EvidenceDetail,
+}
+
+impl CachedDetail {
+    fn matches(&self, source: &EvidenceSource, group: &EvidenceGroupSource) -> bool {
+        self.detail.candidate == source.candidate && self.group == *group
+    }
 }
 
 impl EvidenceDetailCache {
@@ -244,12 +256,11 @@ impl EvidenceDetailCache {
     /// longer matches the current source. Returns the number removed.
     pub fn sync(&mut self, source: Option<&EvidenceSource>) -> usize {
         let before = self.entries.len();
-        self.entries.retain(|evaluation_ref, detail| {
+        self.entries.retain(|evaluation_ref, cached| {
             source.is_some_and(|source| {
-                source.candidate == detail.candidate
-                    && source
-                        .group(evaluation_ref)
-                        .is_some_and(|group| group.revision == detail.evaluation_revision)
+                source
+                    .group(evaluation_ref)
+                    .is_some_and(|group| cached.matches(source, group))
             })
         });
         before - self.entries.len()
@@ -269,11 +280,10 @@ impl EvidenceDetailCache {
             self.entries.remove(evaluation_ref);
             return None;
         };
-        let stale = self.entries.get(evaluation_ref).is_none_or(|detail| {
-            detail.candidate != source.candidate
-                || detail.evaluation_revision != group.revision
-                || detail.evaluation_ref != *evaluation_ref
-        });
+        let stale = self
+            .entries
+            .get(evaluation_ref)
+            .is_none_or(|cached| !cached.matches(source, group));
         if stale {
             if !self.entries.contains_key(evaluation_ref)
                 && self.entries.len() >= MAX_EVIDENCE_DETAILS
@@ -281,10 +291,15 @@ impl EvidenceDetailCache {
             {
                 self.entries.remove(&oldest);
             }
-            self.entries
-                .insert(evaluation_ref.clone(), group.detail(&source.candidate));
+            self.entries.insert(
+                evaluation_ref.clone(),
+                CachedDetail {
+                    group: group.clone(),
+                    detail: group.detail(&source.candidate),
+                },
+            );
         }
-        self.entries.get(evaluation_ref)
+        self.get(evaluation_ref)
     }
 
     /// The materialized detail for one evaluation, without building one.
@@ -309,11 +324,15 @@ impl EvidenceDetailCache {
 }
 
 fn source_record(evidence: &EvidenceRef) -> EvidenceRecordSource {
+    let body = |text: &Option<String>| match evidence.status {
+        EvidenceStatus::Available => text.as_deref().map(Arc::from),
+        _ => None,
+    };
     EvidenceRecordSource {
         record_ref: evidence.record_ref.clone(),
         status: evidence.status.clone(),
-        summary: evidence.summary.as_deref().map(Arc::from),
-        detail: evidence.detail.as_deref().map(Arc::from),
+        summary: body(&evidence.summary),
+        detail: body(&evidence.detail),
     }
 }
 
@@ -495,7 +514,7 @@ mod tests {
 
     #[test]
     fn a_projected_summary_is_shown_verbatim_and_detail_stays_honest() {
-        let mut projected = record("evidence/a", EvidenceStatus::Forbidden);
+        let mut projected = record("evidence/a", EvidenceStatus::Available);
         projected.summary = Some("metric evidence".to_owned());
         projected.detail = Some("authorized detail".to_owned());
         let source = source(1, vec![projected]);

@@ -595,6 +595,7 @@ Local/generated and fixture feasibility may proceed without Runtime. Production 
 - **Scope:** fetch evidence detail only on demand/near-visible, through authorized references; per-record unavailable states (pending/missing/forbidden/unsupported); truncation never presented as absence.
 - **Non-goals:** no direct filesystem/database access to evidence.
 - **Acceptance:** *detects: rendering a forbidden record as absent, fetching all evidence eagerly, stale detail displayed under a newer evaluation revision.*
+- **Disclosure rule:** Only `AVAILABLE` permits displaying summary or detail. For every other status, retain the identity and status but exclude both bodies from the view model, counts and accessibility text. A change to authorized records invalidates cached rows even at the same evaluation revision.
 - **Observed implementation boundary (2026-11-08):** evidence rows derive only from the EVALUATION projection's `evidence_refs`; statuses absent from the frozen wire vocabulary stay verbatim `Unknown(...)` (the UI may render the raw `PENDING`/`UNSUPPORTED` strings as distinct labels but never promotes them to AVAILABLE). The Runtime currently projects neither summary nor detail, so those are explicit not-projected markers; there is no eager or background detail fetch. Closed detail fields are a future protocol revision owned by the contract owner.
 
 ## DC-MP-INS3
