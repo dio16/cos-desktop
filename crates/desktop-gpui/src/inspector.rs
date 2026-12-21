@@ -377,7 +377,12 @@ impl Shell {
                     let handle = self
                         .inspector_evidence_focus
                         .entry(Arc::clone(&key))
-                        .or_insert_with(|| cx.focus_handle().tab_stop(true))
+                        .or_insert_with(|| {
+                            // Keep disclosed groups in their section's tab order.
+                            cx.focus_handle()
+                                .tab_index(3 + index as isize)
+                                .tab_stop(true)
+                        })
                         .clone();
                     let focused = handle.is_focused(window);
                     let (group_border_width, group_border_color) =
