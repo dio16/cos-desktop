@@ -2218,6 +2218,35 @@ impl Shell {
         }
     }
 
+    // The outgoing pane's focused control may disappear before the next Tab.
+    // Keep keyboard dispatch on the persistent switcher after a successful move.
+    fn switch_surface(
+        &mut self,
+        target: Option<Surface>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.brief_open || self.history_open || self.palette_open {
+            return;
+        }
+        let Some(previous) = self.workbench.as_ref().map(|w| w.core.navigation.surface()) else {
+            return;
+        };
+        if let Some(surface) = target {
+            self.navigate(surface, cx);
+        } else {
+            self.advance_surface(cx);
+        }
+        if let Some(workbench) = &self.workbench {
+            let current = workbench.core.navigation.surface();
+            if current != previous
+                && let Some(index) = Surface::ALL.iter().position(|item| *item == current)
+            {
+                self.surface_focus[index].focus(window, cx);
+            }
+        }
+    }
+
     /// The Ctrl+Tab (`NextSurface`) action's dispatch path.
     ///
     /// The target comes from the canonical cycle and goes through the same Compare
@@ -5906,13 +5935,17 @@ impl Render for Shell {
             .on_action(cx.listener(|this, _: &HistoryClose, window, cx| {
                 this.history_close_surface(window, cx);
             }))
-            .on_action(
-                cx.listener(|this, _: &Artifact, _, cx| this.navigate(Surface::Artifact, cx)),
-            )
-            .on_action(cx.listener(|this, _: &Compare, _, cx| this.navigate(Surface::Compare, cx)))
-            .on_action(cx.listener(|this, _: &Flow, _, cx| this.navigate(Surface::Flow, cx)))
-            .on_action(cx.listener(|this, _: &NextSurface, _, cx| {
-                this.advance_surface(cx);
+            .on_action(cx.listener(|this, _: &Artifact, window, cx| {
+                this.switch_surface(Some(Surface::Artifact), window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &Compare, window, cx| {
+                this.switch_surface(Some(Surface::Compare), window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &Flow, window, cx| {
+                this.switch_surface(Some(Surface::Flow), window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &NextSurface, window, cx| {
+                this.switch_surface(None, window, cx);
             }))
             .on_action(cx.listener(|this, _: &FocusNext, window, cx| {
                 if this.history_open {
