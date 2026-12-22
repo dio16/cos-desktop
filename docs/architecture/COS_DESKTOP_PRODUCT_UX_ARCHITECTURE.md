@@ -1662,13 +1662,15 @@ Focus locationを常に可視化する。
 - semantic labels
 - state not represented only by color
 - scalable text
-- high contrast
+- built-in palette with sufficient text and focus contrast
 - reduced motion
-- screen reader metadata where supported
+- accessible names, roles, values and states through the native accessibility tree
 - logical focus order
 - dialogs with focus trapping / restoration
 
 GPUI componentの独自実装時もAccessibilityを設計対象とする。
+
+Windows での読み上げ対応、画面倍率の変更への追随（倍率の異なる画面間の移動を含む）、OS テーマへの追随（ハイコントラストを含む）は製品対象外とする。これらを検証合格とは数えない。起動時の固定倍率での可読性、同一倍率の複数画面、キーボード操作、日本語 IME、上記の意味情報とコントラストは引き続き必須とする。
 
 ---
 
@@ -2079,7 +2081,7 @@ full video editor
 **Accepted profile: `IMAGE_FIRST_INITIAL_RELEASE`.** The Caller adopted the audited scope-reduction proposals and released the implementation pause on 2026-10-30 ([ADR-0014](../decisions/ADR-0014-YAGNI-SCOPE-AND-RESUMPTION.md)). This profile qualifies the full-target requirements above for the first release only; it does not declare that release implemented, validated, accepted or published.
 
 - **Retained workflow:** the complete §64 workflow on supported images: real Task creation, Brief, Start, Candidate/Artifact, Evaluation, next Iteration, Compare, Evidence, read-only Flow/DMLG inspection, Formal Outcome and internal History/reopen. Runtime remains authoritative; fixture operation is not production acceptance. The six failure/recovery cases and §65 operable-prototype/UX checks remain.
-- **Retained Desktop quality:** Task Rail, Dock, Inspector, Command Palette and Stop semantics; drag/drop, clipboard and native picker on supported paths; fullscreen, IME, keyboard/accessibility, mixed-DPI/multiple-monitor usability, local window restoration, single-instance ownership/shutdown and bounded redacted diagnostics. Supported-matrix evidence is still required; approval is not proof of it.
+- **Retained Desktop quality:** Task Rail, Dock, Inspector, Command Palette and Stop semantics; drag/drop, clipboard and native picker on supported paths; fullscreen, IME, keyboard/accessibility and fixed-scale multiple-monitor usability within [§51](#51-accessibility), local window restoration, single-instance ownership/shutdown and bounded redacted diagnostics. Supported-matrix evidence is still required; approval is not proof of it.
 - **Retained distribution/security:** signed installer plus portable archive, honest version/protocol compatibility, secure credential boundaries and safe manual verified installation/upgrade. No unsigned delivery, unverified replacement, silent fixture fallback or permission bypass is permitted. Missing certificate/publisher/operator inputs remain external delivery prerequisites.
 - **Deferred from this initial release:** video presentation and synchronized-video comparison (MP-VID2–VID4), native notifications, external OS deep-link registration, conditional file associations, detached Artifact/Compare/Flow windows, and automatic update/stage/restart/rollback delivery (MP-REL2). No new MP-VID1 probe is required merely to ship supported images. Deferring external deep links does not defer internal History/reopen. The full-target behavior in §§52–53 and 61 remains owed for a later release, not marked complete.
 - **Admitted image scope:** only codec/dimension/representation classes actually admitted under [DC-MP-IMG2](DESKTOP_DESIGN_CONTRACTS.md#dc-mp-img2)'s `BOUNDED_IMAGE_DECODE` profile. Unsupported classes must expose an independently bounded supported preview or explicit unavailable state. No unconditional 16K/full-detail/region/tiled/colour-fidelity promise is made for this release; unverified behaviour cannot be hidden behind a successful preview. True physical-pixel 1:1 remains required when full detail is offered; previews must not claim original detail.
