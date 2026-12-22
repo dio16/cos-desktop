@@ -114,6 +114,7 @@ actions!(
         BriefOpen,
         BriefClose,
         BriefSubmit,
+        BriefBackspace,
         BriefRecheck,
         BriefReload,
         HistoryOpen,
@@ -233,6 +234,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-n", BriefOpen, None),
         KeyBinding::new("escape", BriefClose, Some("Brief")),
         KeyBinding::new("ctrl-enter", BriefSubmit, Some("Brief")),
+        KeyBinding::new("backspace", BriefBackspace, Some("Brief")),
         KeyBinding::new("ctrl-shift-enter", BriefRecheck, Some("Brief")),
         KeyBinding::new("ctrl-r", BriefReload, Some("Brief")),
         KeyBinding::new("ctrl-h", HistoryOpen, None),
@@ -3550,7 +3552,56 @@ impl Default for BriefFieldInput {
     }
 }
 
+fn brief_backspace_range(text: &str, selection: Range<usize>) -> Option<Range<usize>> {
+    let mut range = clamp_byte_range(text, selection);
+    if range.is_empty() {
+        range.start = text[..range.start].char_indices().next_back()?.0;
+    }
+    Some(range)
+}
+
 impl Shell {
+    fn brief_backspace(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let (field, text) = if self.brief_goal_focus.is_focused(window) {
+            (BriefCompositionField::Goal, self.brief_form.goal())
+        } else if self.brief_direction_focus.is_focused(window) {
+            (
+                BriefCompositionField::Direction,
+                self.brief_form.direction(),
+            )
+        } else {
+            return;
+        };
+        let input = self.brief_field_input(field);
+        if !self.brief_open || input.marked.is_some() {
+            return;
+        }
+        if let Some(range) = brief_backspace_range(text, input.selection.clone()) {
+            let (replacement, cursor) = ime_splice(text, &range, "");
+            self.apply_brief_edit(field, replacement, cursor, cx);
+        }
+    }
+
+    fn apply_brief_edit(
+        &mut self,
+        field: BriefCompositionField,
+        replacement: String,
+        cursor: usize,
+        cx: &mut Context<Self>,
+    ) {
+        let applied = match field {
+            BriefCompositionField::Goal => self.brief_form.set_goal(replacement),
+            BriefCompositionField::Direction => self.brief_form.set_direction(replacement),
+        };
+        // A submitting or accepted form refuses edits; its caret must not move.
+        if applied {
+            let input = self.brief_field_input_mut(field);
+            input.marked = None;
+            input.selection = cursor..cursor;
+            cx.notify();
+        }
+    }
+
     fn brief_field_input(&self, field: BriefCompositionField) -> &BriefFieldInput {
         match field {
             BriefCompositionField::Goal => &self.brief_goal_input,
@@ -3761,29 +3812,14 @@ impl EntityInputHandler for Shell {
             self.brief_direction_focus.is_focused(window),
         ) {
             let current = match field {
-                BriefCompositionField::Goal => self.brief_form.goal().to_owned(),
-                BriefCompositionField::Direction => self.brief_form.direction().to_owned(),
+                BriefCompositionField::Goal => self.brief_form.goal(),
+                BriefCompositionField::Direction => self.brief_form.direction(),
             };
             let input = self.brief_field_input(field);
-            let range = ime_byte_range(
-                &current,
-                range_utf16,
-                input.marked.clone(),
-                &input.selection,
-            );
-            let (replacement, cursor) = ime_splice(&current, &range, new_text);
-            let applied = match field {
-                BriefCompositionField::Goal => self.brief_form.set_goal(replacement),
-                BriefCompositionField::Direction => self.brief_form.set_direction(replacement),
-            };
-            // A refused edit (the form is submitting/accepted) must not advance the
-            // caret: the text did not move, so the caret cannot either.
-            if applied {
-                let input = self.brief_field_input_mut(field);
-                input.marked = None;
-                input.selection = cursor..cursor;
-                cx.notify();
-            }
+            let range =
+                ime_byte_range(current, range_utf16, input.marked.clone(), &input.selection);
+            let (replacement, cursor) = ime_splice(current, &range, new_text);
+            self.apply_brief_edit(field, replacement, cursor, cx);
             return;
         }
         if self.palette_focus.is_focused(window) {
@@ -5849,6 +5885,9 @@ impl Render for Shell {
             }))
             .on_action(cx.listener(|this, _: &BriefClose, window, cx| {
                 this.brief_close_surface(window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &BriefBackspace, window, cx| {
+                this.brief_backspace(window, cx);
             }))
             .on_action(cx.listener(|this, _: &BriefSubmit, _, cx| {
                 this.brief_submit(cx);
@@ -8208,6 +8247,16 @@ mod restore_notice_tests {
 #[cfg(test)]
 mod brief_ime_tests {
     use super::{BriefCompositionField, brief_composition_field};
+
+    #[test]
+    fn brief_backspace_preserves_utf8_boundaries_and_selected_text_extent() {
+        use super::brief_backspace_range;
+        let text = "海𠮷A";
+        assert_eq!(brief_backspace_range(text, 0..0), None);
+        assert_eq!(brief_backspace_range(text, 7..7), Some(3..7));
+        assert_eq!(brief_backspace_range(text, 0..7), Some(0..7));
+        assert_eq!(brief_backspace_range(text, 99..99), Some(7..8));
+    }
 
     #[test]
     fn japanese_composition_in_the_brief_never_routes_to_the_rail() {
