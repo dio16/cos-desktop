@@ -936,6 +936,7 @@ pub struct Shell {
     /// Focus handles for the evidence group headers, keyed by the exact
     /// evaluation revision the group belongs to.
     inspector_evidence_focus: BTreeMap<Arc<str>, FocusHandle>,
+    inspector_measurement: Option<inspector::MeasurementRead>,
     /// Expansion, open details and the dismissal origin of the intervention strip; reconciled
     /// against the active rows so a resolved condition never leaves local state behind.
     strip_selection: intervention::StripSelection,
@@ -1278,6 +1279,7 @@ impl Shell {
             inspector_disclosure: ui_model::inspector::Disclosure::default(),
             inspector_evidence: ui_model::evidence::EvidenceDetailCache::default(),
             inspector_evidence_focus: BTreeMap::new(),
+            inspector_measurement: None,
             inspector_focus,
             strip_selection: intervention::StripSelection::default(),
             strip_focus: BTreeMap::new(),

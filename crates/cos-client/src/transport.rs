@@ -47,6 +47,14 @@ pub trait Transport: Send {
         ))
     }
 
+    /// No authenticated evidence endpoint means no measurement.
+    fn fetch_measurement(
+        &mut self,
+        _target: &desktop_protocol::MeasurementTarget,
+    ) -> Option<desktop_protocol::MeasurementDocument> {
+        None
+    }
+
     /// Fetch one bounded authenticated task history page.
     ///
     /// A transport without an authenticated history read refuses explicitly;

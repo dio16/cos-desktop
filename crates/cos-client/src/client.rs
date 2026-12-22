@@ -311,6 +311,13 @@ pub trait DesktopClient: Send {
     fn stop_task(&mut self, task_id: &TaskId) -> Result<CommandId, ClientError>;
     /// Fetch the authenticated Desktop catalog document.
     fn fetch_catalog(&mut self) -> Result<CatalogDocument, ClientError>;
+    /// Read one directly measured penalty, never a raw evidence record.
+    fn fetch_measurement(
+        &mut self,
+        _target: &desktop_protocol::MeasurementTarget,
+    ) -> Option<desktop_protocol::MeasurementDocument> {
+        None
+    }
     /// Fetch one bounded authenticated task history page.
     ///
     /// The default refuses explicitly: a transport that has no authenticated
@@ -2776,6 +2783,13 @@ impl<T: TransportTrait + Send> DesktopClient for CosClient<T> {
 
     fn fetch_catalog(&mut self) -> Result<CatalogDocument, ClientError> {
         CosClient::fetch_catalog(self)
+    }
+
+    fn fetch_measurement(
+        &mut self,
+        target: &desktop_protocol::MeasurementTarget,
+    ) -> Option<desktop_protocol::MeasurementDocument> {
+        self.transport.fetch_measurement(target)
     }
 
     fn fetch_history(

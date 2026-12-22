@@ -62,9 +62,10 @@ pub use projections::{
     ArtifactSnapshot, Availability, CandidateSnapshot, CapabilityConstraint, CapabilityScope,
     CommandCapability, CommandOperation, CreativeCapabilities, EvaluationDecision,
     EvaluationSnapshot, EvidenceRef, EvidenceStatus, FeatureCapability, FormalStatus, GraphEdge,
-    GraphNode, GraphSnapshot, IterationSnapshot, MediaCapability, MediaDescriptor,
-    MediaDescriptorRef, NamedScore, OutcomeSnapshot, RepresentationKind, SupportState,
-    TaskSnapshot, TaskStatus, VerificationState, VerificationSummary,
+    GraphNode, GraphSnapshot, IterationSnapshot, MeasurementDocument, MeasurementTarget,
+    MediaCapability, MediaDescriptor, MediaDescriptorRef, NamedScore, OutcomeSnapshot,
+    RepresentationKind, SupportState, TaskSnapshot, TaskStatus, VerificationState,
+    VerificationSummary,
 };
 pub use versions::{
     HelloAccepted, HelloRejected, HelloRequest, NegotiationFailure, ProtocolVersions, Version,

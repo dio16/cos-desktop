@@ -291,6 +291,31 @@ pub struct EvidenceRef {
     pub detail: Option<String>,
 }
 
+/// One expanded technical evidence record. The artifact is the candidate's
+/// canonical artifact, never a free-form locator.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MeasurementTarget {
+    /// Evaluation selected by the user.
+    pub evaluation_ref: EvaluationId,
+    /// Exact observed revision.
+    pub projection_revision: Counter,
+    /// Full task, run, iteration, candidate and artifact binding.
+    pub candidate_ref: CandidateRef,
+}
+
+/// Authorized technical read. No raw record or free text is permitted.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MeasurementDocument {
+    /// Observation grant under which this read was made.
+    pub stamp: crate::ReadStamp,
+    /// Must equal the selected record.
+    pub target: MeasurementTarget,
+    /// Direct artifact penalty, in penalty units, as a decimal string.
+    pub artifact_penalty: String,
+}
+
 /// Evaluation projection.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct EvaluationSnapshot {

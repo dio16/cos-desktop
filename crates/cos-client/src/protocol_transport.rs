@@ -656,6 +656,42 @@ impl<E: ProtocolHttp> Transport for ProtocolTransport<E> {
         fetch_catalog_with(&self.shared, &self.config)
     }
 
+    fn fetch_measurement(
+        &mut self,
+        target: &desktop_protocol::MeasurementTarget,
+    ) -> Option<desktop_protocol::MeasurementDocument> {
+        let completion = Arc::new(Mutex::new(None));
+        let generation = {
+            let mut state = lock(&self.shared);
+            if state.closed {
+                return None;
+            }
+            let stamp = state.poll.as_ref()?.stamp.clone();
+            let generation = state.generation;
+            enqueue_job(
+                &mut state,
+                Job::Measurement {
+                    generation,
+                    request: Box::new((target.clone(), stamp)),
+                    completion: Arc::downgrade(&completion),
+                },
+                self.config.max_pending_requests,
+            )
+            .ok()?;
+            generation
+        };
+        self.shared.1.notify_all();
+        match await_completion(
+            &self.shared,
+            &completion,
+            Instant::now() + HISTORY_FETCH_TIMEOUT,
+            generation,
+        ) {
+            CompletionOutcome::Ready(answer) => answer,
+            _ => None,
+        }
+    }
+
     fn fetch_history(
         &mut self,
         request: &HistoryQuery,
@@ -821,6 +857,11 @@ enum Job {
         generation: u64,
         completion: PendingCompletion<Result<CatalogDocument, TransportError>>,
     },
+    Measurement {
+        generation: u64,
+        request: Box<(desktop_protocol::MeasurementTarget, ReadStamp)>,
+        completion: PendingCompletion<Option<desktop_protocol::MeasurementDocument>>,
+    },
     History {
         generation: u64,
         request: Box<HistoryQuery>,
@@ -837,6 +878,7 @@ impl Job {
             | Self::Command { generation, .. }
             | Self::Lookup { generation, .. }
             | Self::Catalog { generation, .. }
+            | Self::Measurement { generation, .. }
             | Self::History { generation, .. } => *generation,
         }
     }
@@ -874,6 +916,11 @@ enum WorkerAction {
     Catalog {
         generation: u64,
         completion: PendingCompletion<Result<CatalogDocument, TransportError>>,
+    },
+    Measurement {
+        generation: u64,
+        request: Box<(desktop_protocol::MeasurementTarget, ReadStamp)>,
+        completion: PendingCompletion<Option<desktop_protocol::MeasurementDocument>>,
     },
     History {
         generation: u64,
@@ -1204,6 +1251,15 @@ fn run_worker<E: ProtocolHttp>(
                             generation,
                             completion,
                         },
+                        Job::Measurement {
+                            generation,
+                            request,
+                            completion,
+                        } => WorkerAction::Measurement {
+                            generation,
+                            request,
+                            completion,
+                        },
                         Job::History {
                             generation,
                             request,
@@ -1240,6 +1296,18 @@ fn run_worker<E: ProtocolHttp>(
                 // waiting request has already been answered or dropped its handle.
                 if let Some(state) = state_after_exchange(&shared, &config, generation) {
                     complete(&completion, outcome);
+                    drop(state);
+                    shared.1.notify_all();
+                }
+            }
+            WorkerAction::Measurement {
+                generation,
+                request,
+                completion,
+            } => {
+                let answer = get_measurement(&mut executor, &config, &request.0, &request.1);
+                if let Some(state) = state_after_exchange(&shared, &config, generation) {
+                    complete(&completion, answer);
                     drop(state);
                     shared.1.notify_all();
                 }
@@ -1937,6 +2005,54 @@ fn get_history<E: ProtocolHttp>(
         return Err(HistoryFetchError::Malformed);
     }
     Ok(document)
+}
+
+fn get_measurement<E: ProtocolHttp>(
+    executor: &mut E,
+    config: &ProtocolTransportConfig,
+    target: &desktop_protocol::MeasurementTarget,
+    stamp: &ReadStamp,
+) -> Option<desktop_protocol::MeasurementDocument> {
+    use crate::history::{TASK_READ_ROUTE_PREFIX, percent_encode};
+    let path = format!(
+        "{TASK_READ_ROUTE_PREFIX}{}/measurement?evaluation_ref={}&revision={}&artifact_ref={}",
+        percent_encode(target.candidate_ref.task_id.as_str()),
+        percent_encode(target.evaluation_ref.as_str()),
+        percent_encode(target.projection_revision.as_str()),
+        percent_encode(target.candidate_ref.artifact_ref.as_str()),
+    );
+    let mut headers = vec![
+        ("accept".to_owned(), "application/json".to_owned()),
+        (
+            "x-cos-context".to_owned(),
+            stamp.context_id.as_str().to_owned(),
+        ),
+    ];
+    authorize(config, &mut headers, &path);
+    let response = executor
+        .execute(HttpRequest {
+            method: HttpMethod::Get,
+            path,
+            headers,
+            body: Vec::new(),
+        })
+        .ok()?;
+    if response.status != 200 || response.body.len() as u64 > config.max_response_bytes.min(16384) {
+        return None;
+    }
+    let document: desktop_protocol::MeasurementDocument =
+        serde_json::from_slice(&response.body).ok()?;
+    let value = document.artifact_penalty.as_str();
+    let valid = matches!(value, "0" | "1")
+        || value.split_once('.').is_some_and(|(whole, fraction)| {
+            (1..=18).contains(&fraction.len())
+                && match whole {
+                    "0" => fraction.bytes().all(|b| b.is_ascii_digit()),
+                    "1" => fraction.bytes().all(|b| b == b'0'),
+                    _ => false,
+                }
+        });
+    (valid && &document.stamp == stamp && &document.target == target).then_some(document)
 }
 
 fn get_server<E: ProtocolHttp>(

@@ -431,11 +431,12 @@ pub fn history_path(query: &HistoryQuery) -> String {
 /// Whether a path addresses a task-scoped authenticated Desktop read.
 ///
 /// The task reference is variable, so the route is matched by its fixed prefix
-/// and the `/history` tail; a query string is ignored by the caller's existing
+/// and a recognized read suffix; a query string is ignored by the caller's existing
 /// rule, and this predicate only decides whether the credential is attached.
 pub(crate) fn is_task_read_route(path: &str) -> bool {
     let route = path.split('?').next().unwrap_or(path);
-    route.starts_with(TASK_READ_ROUTE_PREFIX) && route.ends_with(HISTORY_ROUTE_SUFFIX)
+    route.starts_with(TASK_READ_ROUTE_PREFIX)
+        && (route.ends_with(HISTORY_ROUTE_SUFFIX) || route.ends_with("/measurement"))
 }
 
 #[cfg(test)]

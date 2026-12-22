@@ -393,6 +393,11 @@ enum ObservationCommand {
     FetchCatalog {
         reply: Reply<Result<cos_client::CatalogDocument, CommandReadError>>,
     },
+    FetchMeasurement {
+        tag: IntentTag,
+        target: Box<desktop_protocol::MeasurementTarget>,
+        reply: Reply<Option<desktop_protocol::MeasurementDocument>>,
+    },
     FetchHistory {
         /// Validated bounded query; boxed because the other arms are small.
         query: Box<HistoryQuery>,
@@ -846,6 +851,20 @@ impl ObservationHandle {
         reply
     }
 
+    /// Read one technical measurement, bound to the current observation.
+    pub fn fetch_measurement(
+        &self,
+        target: desktop_protocol::MeasurementTarget,
+    ) -> OwnerReply<Option<desktop_protocol::MeasurementDocument>> {
+        let (reply, resolver) = OwnerReply::new();
+        self.enqueue(ObservationCommand::FetchMeasurement {
+            tag: self.intent_tag(),
+            target: Box::new(target),
+            reply: resolver,
+        });
+        reply
+    }
+
     /// Read bounded history under the current authorization and publication tag.
     /// A new lease cannot authorize history retained from a previous binding.
     pub fn history(&self) -> Result<TaggedRead<Arc<HistoryPublication>>, ReadUnavailable> {
@@ -1062,6 +1081,7 @@ fn reject_stale(command: ObservationCommand) {
         ObservationCommand::FetchCatalog { reply } => {
             reply.resolve(Err(CommandReadError::Superseded));
         }
+        ObservationCommand::FetchMeasurement { reply, .. } => reply.resolve(None),
         ObservationCommand::FetchHistory { reply, .. } => {
             reply.resolve(HistoryFetchReply::Superseded);
         }
@@ -1096,6 +1116,7 @@ fn reject(command: ObservationCommand) {
         ObservationCommand::FetchCatalog { reply } => {
             reply.resolve(Err(CommandReadError::CapacityExceeded));
         }
+        ObservationCommand::FetchMeasurement { reply, .. } => reply.resolve(None),
         ObservationCommand::FetchHistory { reply, .. } => {
             reply.resolve(HistoryFetchReply::Closed);
         }
@@ -1501,7 +1522,9 @@ impl ObservationSessionOwner {
     fn intent_needs_boundary(&self, command: &ObservationCommand) -> bool {
         !matches!(
             command,
-            ObservationCommand::FetchCatalog { .. } | ObservationCommand::FetchHistory { .. }
+            ObservationCommand::FetchCatalog { .. }
+                | ObservationCommand::FetchHistory { .. }
+                | ObservationCommand::FetchMeasurement { .. }
         )
     }
 
@@ -1668,6 +1691,7 @@ impl ObservationSessionOwner {
             ObservationCommand::Retain { tag, .. } => self.intent_tag_valid(*tag, false),
             ObservationCommand::RequestCreateTask { tag, .. } => self.intent_tag_valid(*tag, false),
             ObservationCommand::FetchCatalog { .. } => true,
+            ObservationCommand::FetchMeasurement { tag, .. } => self.intent_tag_valid(*tag, true),
             ObservationCommand::FetchHistory { .. } => true,
             ObservationCommand::ChangeScope { .. }
             | ObservationCommand::AuthenticationChanged { .. }
@@ -1710,6 +1734,12 @@ impl ObservationSessionOwner {
                     other => CommandReadError::Client(PublicationError::from_client(&other)),
                 });
                 reply.resolve(result);
+            }
+            ObservationCommand::FetchMeasurement { tag, target, reply } => {
+                let answer = self.client.fetch_measurement(&target);
+                reply.resolve(answer.filter(|document| {
+                    document.target == *target && self.intent_tag_valid(tag, true)
+                }));
             }
             ObservationCommand::FetchHistory { query, reply } => {
                 reply.resolve(self.fetch_history(&query));

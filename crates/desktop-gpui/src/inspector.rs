@@ -115,6 +115,10 @@ pub(super) fn scope(
 }
 
 impl Shell {
+    fn measurement_context(&self) -> Option<app_core::PublicationReadContext> {
+        self.handle.as_ref()?.current().ok()?.read_context()
+    }
+
     /// Build the inspector for the selected task and viewed candidate.
     ///
     /// Sections are collapsed by default and expose their available/absent state in
@@ -154,6 +158,7 @@ impl Shell {
             // is authorized data, so it is dropped with the projection.
             self.inspector_disclosure.invalidate();
             self.inspector_evidence.clear();
+            self.inspector_measurement = None;
             self.inspector_evidence_focus.clear();
             let message = SharedString::from(reason);
             return panel
@@ -198,6 +203,23 @@ impl Shell {
             }
         }
         self.inspector_disclosure.prune(&current);
+        if let Some(read) = &self.inspector_measurement
+            && (self.measurement_context().as_ref() != Some(&read.context)
+                || !self
+                    .inspector_disclosure
+                    .is_open(Section::Evidence, &read.key)
+                || !view.evidence.as_ref().is_some_and(|source| {
+                    source.candidate == read.target.candidate_ref
+                        && source
+                            .group(&read.target.evaluation_ref)
+                            .is_some_and(|group| {
+                                group.revision == read.target.projection_revision
+                                    && measurement_available(source, group)
+                            })
+                }))
+        {
+            self.inspector_measurement = None;
+        }
 
         let viewed_label = &viewed.label;
         let candidate_state: SharedString = if view.candidate.is_none() {
@@ -411,6 +433,14 @@ impl Shell {
                         group.records.len(),
                         status_summary
                     );
+                    let request = measurement_available(source, group).then(|| {
+                        Arc::new(desktop_protocol::MeasurementTarget {
+                            candidate_ref: source.candidate.clone(),
+                            evaluation_ref: group.evaluation_ref.clone(),
+                            projection_revision: group.revision.clone(),
+                        })
+                    });
+                    let click_request = request.clone();
                     let click_key = Arc::clone(&key);
                     let focus_key = Arc::clone(&key);
                     let action_key = key;
@@ -440,15 +470,28 @@ impl Shell {
                                 {
                                     handle.focus(window, cx);
                                 }
-                                this.toggle_evidence_group(Arc::clone(&click_key), cx);
+                                this.toggle_evidence_group(
+                                    Arc::clone(&click_key),
+                                    click_request.as_deref(),
+                                    cx,
+                                );
                             }))
                             .on_action(cx.listener(move |this, _: &InspectorToggle, _, cx| {
-                                this.toggle_evidence_group(Arc::clone(&action_key), cx);
+                                this.toggle_evidence_group(
+                                    Arc::clone(&action_key),
+                                    request.as_deref(),
+                                    cx,
+                                );
                             })),
                     );
                     if !open_group {
                         continue;
                     }
+                    let measurement = self
+                        .inspector_measurement
+                        .as_ref()
+                        .filter(|read| read.target.evaluation_ref == group.evaluation_ref)
+                        .map(|read| &read.label);
                     match evidence_detail_for_group(
                         &mut self.inspector_evidence,
                         Some(source),
@@ -457,6 +500,23 @@ impl Shell {
                     ) {
                         Some(detail) => {
                             for (row_index, row) in detail.rows.iter().enumerate() {
+                                let (label, body) = match measurement {
+                                    Some(value) => (
+                                        SharedString::from(format!(
+                                            "{} {} — {}。概要: {}。{}",
+                                            row.record_kind,
+                                            row.record_id,
+                                            row.state_label,
+                                            row.summary_text,
+                                            value
+                                        )),
+                                        value.clone(),
+                                    ),
+                                    None => (
+                                        SharedString::from(Arc::clone(&row.ax_label)),
+                                        SharedString::from(format!("詳細: {}", row.detail_text)),
+                                    ),
+                                };
                                 details = details.child(
                                     div()
                                         .id((
@@ -464,7 +524,7 @@ impl Shell {
                                             group_index * 4096 + row_index,
                                         ))
                                         .role(Role::Group)
-                                        .aria_label(SharedString::from(Arc::clone(&row.ax_label)))
+                                        .aria_label(label)
                                         .flex()
                                         .flex_col()
                                         .gap_0p5()
@@ -489,10 +549,7 @@ impl Shell {
                                                 .clone()
                                                 .apply(div())
                                                 .text_color(rgb(colors.muted_text))
-                                                .child(SharedString::from(format!(
-                                                    "詳細: {}",
-                                                    row.detail_text
-                                                ))),
+                                                .child(body),
                                         ),
                                 );
                             }
@@ -577,8 +634,65 @@ impl Shell {
     /// The key already contains the evaluation identity and revision, so a new
     /// revision starts collapsed and its detail is materialized only when the
     /// user opens it.
-    pub(super) fn toggle_evidence_group(&mut self, key: Arc<str>, cx: &mut Context<Self>) {
+    pub(super) fn toggle_evidence_group(
+        &mut self,
+        key: Arc<str>,
+        target: Option<&desktop_protocol::MeasurementTarget>,
+        cx: &mut Context<Self>,
+    ) {
         self.inspector_disclosure.toggle(Section::Evidence, &key);
+        if self
+            .inspector_measurement
+            .as_ref()
+            .is_some_and(|read| read.key == key)
+        {
+            self.inspector_measurement = None;
+        }
+        if self.inspector_disclosure.is_open(Section::Evidence, &key)
+            && let (Some(target), Some(handle), Some(context)) =
+                (target, self.handle.clone(), self.measurement_context())
+        {
+            let reply = handle.fetch_measurement(target.clone());
+            let task = cx.spawn(async move |this, cx| {
+                let result = reply.await;
+                let _ = this.update(cx, |this, cx| {
+                    let current = this.measurement_context();
+                    let Some(read) = &mut this.inspector_measurement else {
+                        return;
+                    };
+                    if current.as_ref() != Some(&read.context) {
+                        this.inspector_measurement = None;
+                    } else {
+                        read.label = match result {
+                            Some(document)
+                                if document.target == read.target
+                                    && &document.stamp.context_id == read.context.context_id()
+                                    && document.stamp.scope_id == read.context.scope().scope_id
+                                    && &document.stamp.epoch == read.context.epoch()
+                                    && &document.stamp.server_id
+                                        == read.context.server_identity()
+                                    && &document.stamp.read_revision
+                                        == read.context.read_revision() =>
+                            {
+                                SharedString::from(format!(
+                                    "技術測定: artifact_penalty {} penalty",
+                                    document.artifact_penalty
+                                ))
+                            }
+                            _ => "技術測定を取得できません。".into(),
+                        };
+                    }
+                    cx.notify();
+                });
+            });
+            self.inspector_measurement = Some(MeasurementRead {
+                key,
+                target: target.clone(),
+                context,
+                _task: task,
+                label: "技術測定を確認中…".into(),
+            });
+        }
         cx.notify();
     }
 
@@ -592,9 +706,36 @@ impl Shell {
         let Some(section) = Section::ALL.get(index).copied() else {
             return;
         };
+        if section == Section::Evidence
+            && let Some(read) = self.inspector_measurement.take()
+            && self
+                .inspector_disclosure
+                .is_open(Section::Evidence, &read.key)
+        {
+            self.inspector_disclosure
+                .toggle(Section::Evidence, &read.key);
+        }
         self.inspector_disclosure.toggle(section, &revision);
         cx.notify();
     }
+}
+
+pub(super) struct MeasurementRead {
+    key: Arc<str>,
+    target: desktop_protocol::MeasurementTarget,
+    context: app_core::PublicationReadContext,
+    _task: gpui::Task<()>,
+    label: SharedString,
+}
+
+fn measurement_available(
+    source: &ui_model::evidence::EvidenceSource,
+    group: &ui_model::evidence::EvidenceGroupSource,
+) -> bool {
+    matches!(&*group.records, [record]
+        if record.status == desktop_protocol::EvidenceStatus::Available
+            && record.record_ref.kind == desktop_protocol::EntityKind::Artifact
+            && record.record_ref.id.as_str() == source.candidate.artifact_ref.as_str())
 }
 
 #[cfg(test)]

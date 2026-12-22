@@ -554,6 +554,7 @@ R0 Caller authorization is received; ADR-0008 ratifies declared configurable gat
 
 #### MP-INS2 — Evidence detail and authorization
 - **Authorization regression:** verify that withdrawal at an unchanged evaluation revision removes previously visible summary and detail from the Inspector and its accessible labels. Local projection tests do not establish live Runtime revocation.
+- **Technical measurement gate:** verify an explicit open, close and fresh reopen, rejection of a mismatched measurement or grant, and removal from pixels and accessible labels after withdrawal. Inline scores and projected references do not count as an on-demand read.
 - **Hard prereqs:** MP-INS1.
 - **Priority:** P2 · **Status:** IN_PROGRESS — Desktop groups only Runtime-projected `evidence_refs`, represents unavailable states explicitly, and materializes rows when opened with an evaluation-identity/revision cache (≤8; `6763de8`, §19.312). Runtime projection tests cover inline details for qualified observation locators. The technical still path has not supplied such records; on-demand detail retrieval from Runtime is not verified. · **Owner:** `app-core`/`cos-client` + `ui-model`
 - **Consumers:** MP-ACC1.
