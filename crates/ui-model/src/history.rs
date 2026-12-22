@@ -190,13 +190,26 @@ impl HistoryView {
         } else {
             Arc::from("これより古い履歴はありません")
         };
+        let mut status_label = state.label(!rows.is_empty());
+        if let Some(issue) = publication.dispatch_issue {
+            use desktop_protocol::projections::DispatchIssue;
+            let notice = match issue {
+                DispatchIssue::DispatchFailed => {
+                    "過去の生成依頼で送信エラーが記録されました。実行の有無は未確認です。"
+                }
+                DispatchIssue::ReceiptUnconfirmed => {
+                    "過去の生成依頼の受付を確認できませんでした。再送前に実行状況を確認してください。"
+                }
+            };
+            status_label = Arc::from(format!("{status_label}　{notice}"));
+        }
         Self {
             task: publication
                 .task_ref
                 .as_ref()
                 .map(|task| Arc::from(task.as_str())),
             state,
-            status_label: state.label(!rows.is_empty()),
+            status_label,
             rows,
             can_load_older,
             load_older_label,
@@ -352,12 +365,24 @@ mod tests {
         HistoryPublication {
             task_ref: Some(task("Task-184")),
             status,
+            dispatch_issue: None,
             entries: Arc::from(entries),
             has_more: next.is_some(),
             next_cursor: next.map(|cursor| HistoryCursor::new(cursor).expect("cursor")),
             at_bound,
             sequence: 1,
         }
+    }
+
+    #[test]
+    fn unconfirmed_receipt_is_visible_even_without_runs_and_is_not_a_terminal_failure() {
+        let mut page = publication(HistoryStatus::Empty, vec![], None, false);
+        page.dispatch_issue =
+            Some(desktop_protocol::projections::DispatchIssue::ReceiptUnconfirmed);
+        let view = HistoryView::from_publication(&page);
+        assert_eq!(view.state, HistoryLoadState::Empty);
+        assert!(view.status_label.contains("受付を確認できませんでした"));
+        assert!(!view.status_label.contains("タスク失敗"));
     }
 
     #[test]

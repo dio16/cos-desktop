@@ -285,6 +285,9 @@ pub struct HistoryDocument {
     pub next_cursor: Option<String>,
     /// Whether the Runtime holds a further page.
     pub has_more: bool,
+    /// Latest recorded dispatch issue, if the Runtime supports this read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dispatch_issue: Option<desktop_protocol::projections::DispatchIssue>,
 }
 
 impl HistoryDocument {
@@ -471,6 +474,7 @@ mod tests {
     ) -> HistoryDocument {
         HistoryDocument {
             schema_version: 1,
+            dispatch_issue: None,
             server: super::HistoryServer {
                 server_identity: "server".to_owned(),
                 epoch: "epoch".to_owned(),

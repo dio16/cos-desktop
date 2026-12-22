@@ -1964,6 +1964,7 @@ fn get_history<E: ProtocolHttp>(
     let path = history_path(request);
     let mut headers = vec![
         ("accept".to_owned(), "application/json".to_owned()),
+        ("x-cos-history-issue".to_owned(), "1".to_owned()),
         (
             "x-cos-context".to_owned(),
             stamp.context_id.as_str().to_owned(),

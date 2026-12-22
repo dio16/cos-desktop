@@ -81,6 +81,7 @@ fn item(task_label: &str, iteration: u64) -> HistoryItem {
 fn document(task_label: &str, items: Vec<HistoryItem>, next: Option<&str>) -> HistoryDocument {
     HistoryDocument {
         schema_version: 1,
+        dispatch_issue: None,
         server: HistoryServer {
             server_identity: "server".to_owned(),
             epoch: "epoch".to_owned(),

@@ -130,6 +130,8 @@ pub struct HistoryPublication {
     pub task_ref: Option<TaskId>,
     /// Current status.
     pub status: HistoryStatus,
+    /// Historical observation only; never changes the task or page state.
+    pub dispatch_issue: Option<desktop_protocol::projections::DispatchIssue>,
     /// Loaded run-level entries, newest first.
     pub entries: Arc<[HistoryEntry]>,
     /// Whether the Runtime holds a further page.
@@ -197,6 +199,7 @@ impl HistoryAccumulator {
         self.publication = Arc::new(HistoryPublication {
             task_ref: Some(task.clone()),
             status: HistoryStatus::Loading,
+            dispatch_issue: None,
             entries: if same_task {
                 Arc::clone(&previous.entries)
             } else {
@@ -261,6 +264,7 @@ impl HistoryAccumulator {
             self.publication = Arc::new(HistoryPublication {
                 task_ref: Some(task),
                 status: HistoryStatus::Loaded,
+                dispatch_issue: document.dispatch_issue,
                 entries: base,
                 has_more: true,
                 next_cursor: self.publication.next_cursor.clone(),
@@ -284,6 +288,7 @@ impl HistoryAccumulator {
         self.publication = Arc::new(HistoryPublication {
             task_ref: Some(task),
             status,
+            dispatch_issue: document.dispatch_issue,
             entries: Arc::from(entries),
             has_more,
             next_cursor: document.next_cursor(),
@@ -302,6 +307,7 @@ impl HistoryAccumulator {
         self.publication = Arc::new(HistoryPublication {
             task_ref: previous.task_ref.clone(),
             status: HistoryStatus::Error(error),
+            dispatch_issue: None,
             entries: Arc::clone(&previous.entries),
             has_more: previous.has_more,
             next_cursor: previous.next_cursor.clone(),
@@ -320,6 +326,7 @@ impl HistoryAccumulator {
         self.publication = Arc::new(HistoryPublication {
             task_ref: previous.task_ref.clone(),
             status: HistoryStatus::Unauthorized,
+            dispatch_issue: None,
             entries: Arc::clone(&previous.entries),
             has_more: previous.has_more,
             next_cursor: previous.next_cursor.clone(),
@@ -407,6 +414,7 @@ mod tests {
     fn document(task_label: &str, items: Vec<HistoryItem>, next: Option<&str>) -> HistoryDocument {
         HistoryDocument {
             schema_version: 1,
+            dispatch_issue: None,
             server: HistoryServer {
                 server_identity: "server".to_owned(),
                 epoch: "epoch".to_owned(),

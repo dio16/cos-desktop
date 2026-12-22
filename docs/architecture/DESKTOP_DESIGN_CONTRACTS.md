@@ -427,6 +427,7 @@ Frame/staging/rx limits remain Protocol-owned; grant IDs ≤448, pending reads/i
 - **Acceptance:** *detects: client-side history invented from iteration numbers, absence shown for unloaded pages, reopen mutating canonical selection.*
 - **Review repair contract (2026-11-18):** history reads and presentation obey PUB1's immediate authorization close. Each transport history request owns its response completion; timeout/reset/close invalidates that completion, and a late page can never answer a subsequent request (including same-task continuation followed by first-page reload). Keep bounded demand-loaded pagination; do not add another canonical history store or retry.
 - **History accessibility:** render all selected-row text, including run, plan and record identifiers, against the selected background using its selection text role. Expose the local reopen result as accessible text as well as visible text; it must not imply a new Runtime outcome.
+- **Historical dispatch diagnostics:** an authorized History page may carry a closed category for the task's latest recorded generation dispatch failure or unconfirmed receipt. Display it as a past observation, even when no run is listed. Never expose exception text or private metadata, infer current failure or terminal status, or issue a retry. Withhold the notice with its page.
 - **History keyboard focus:** Tab and Shift+Tab cycle between the mounted list and actions, never the obscured workbench. Close is keyboard-operable and restores the preceding focus.
 
 ## DC-MP-NAV4

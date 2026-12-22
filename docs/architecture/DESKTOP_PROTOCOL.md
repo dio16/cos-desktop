@@ -31,6 +31,8 @@ On explicit expansion of an available technical artifact reference, `GET /api/co
 
 GraphRevision and ExecutionPlan references are Runtime facts, not client-generated compile instructions. Evidence/provenance references expose authorized projections, never DB handles. History/pagination must use server-issued continuation with stable query/snapshot scope; changing a filter starts a new observation, not a client reconstruction of Domain history.
 
+`GET /api/cos/desktop/tasks/{task_ref}/history` accepts `X-Cos-History-Issue: 1` to opt into the optional `dispatch_issue` field. It describes the latest recorded drain issue only if classified as `DISPATCH_FAILED` or `RECEIPT_UNCONFIRMED`; absent is unknown, not proof of success. Legacy requests retain the closed original page. This is a historical observation, not a current state transition or replay authorization.
+
 Task status, phase, iteration, availability, connection and outcome remain separate axes. The fixture presentation uses ACTIVE / REFINE / iteration 3, but adapters must map actual runtime wire values explicitly with runtime-owner approval; casing and display text are not a new semantic enum. Unrecognized authoritative status/outcome values are preserved as unknown and inhibit dependent actions; never map unknown to FAILED/COMPLETED.
 
 ## 2. Observation and recovery

@@ -276,6 +276,16 @@ pub struct NamedScore {
     pub value: Option<String>,
 }
 
+/// Historical dispatch diagnostics, never a current task status or a retry grant.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum DispatchIssue {
+    /// Dispatch raised an error without guaranteeing non-execution.
+    DispatchFailed,
+    /// Recovery could not determine whether the provider received the request.
+    ReceiptUnconfirmed,
+}
+
 /// Evidence reference with explicit availability.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EvidenceRef {
