@@ -8444,7 +8444,6 @@ mod media_refetch_tests {
             "if self.compare_pane.is_some() || !self.media_refetch.request()",
             "media_refetch: MediaRefetchState::default()",
             "MediaPresentation::Unavailable(unavailable) => {",
-            ".record_unavailable(unavailable.availability);",
         ] {
             assert!(viewer.contains(needle), "the viewer is missing {needle}");
         }

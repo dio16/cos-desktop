@@ -829,8 +829,7 @@ impl ImageViewer {
                 self.unavailable(media_unavailable_text(&unavailable), cx);
                 // Only an explicit media outcome may offer a refetch; `unavailable`
                 // cleared the previous one before this state was recorded.
-                self.media_refetch
-                    .record_unavailable(unavailable.availability);
+                self.media_refetch.record_unavailable(&unavailable);
             }
             MediaPresentation::Admitted(admitted) => {
                 // A presented picture replaces the empty/unavailable state (and any
@@ -1753,8 +1752,8 @@ impl Render for ImageViewer {
                         .child(button("viewer-fullscreen", "全画面 / 復帰 (F11)").on_click(
                             cx.listener(|this, _, window, cx| this.fullscreen(window, cx)),
                         ))
-                        // One manual refetch, offered only from an explicit expired or
-                        // refused-principal state. Activation means the same thing to a
+                        // One manual refetch for expiry, refusal or a missing fetch.
+                        // Activation means the same thing to a
                         // keyboard, a screen reader (UIA Invoke) and a mouse click: ask
                         // the host to re-resolve the same canonical identity through the
                         // current session. The pane takes the offer before emitting, so a
