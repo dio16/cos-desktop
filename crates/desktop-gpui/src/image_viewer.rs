@@ -1272,11 +1272,24 @@ impl ImageViewer {
                 ReleaseClock::Window(frame_at) => scene_allows_release(window_scenes, frame_at),
             };
             if !released {
+                if self.retirement_attempts < 2 {
+                    window.refresh();
+                }
                 keep.push(retired);
                 continue;
             }
             match self.service.evict(&retired.frame, window) {
-                Ok(_) => {
+                Ok(outcome) => {
+                    if outcome.quarantined_bytes != 0 {
+                        // Wake a static host to submit the marker, observe the
+                        // prior submission and then collect its result. Never
+                        // use elapsed frames as evidence of device completion.
+                        window.refresh();
+                        window.on_next_frame(|window, _| {
+                            window.refresh();
+                            window.on_next_frame(|window, _| window.refresh());
+                        });
+                    }
                     // The registry entry is gone and the pane no longer references this origin, so
                     // an unpainted CPU owner can be reclaimed now; a still-painted or shared one is
                     // refused by the service and stays charged.

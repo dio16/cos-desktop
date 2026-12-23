@@ -468,6 +468,12 @@ pub struct AdmittedUpload {
 }
 
 impl AdmittedUpload {
+    /// Keep the exact pool for a later transfer confirmation. Independent
+    /// views may reserve identical identities in different pools.
+    pub fn owning_pool(&self) -> Arc<UploadPool> {
+        Arc::clone(&self.pool)
+    }
+
     pub fn identity(&self) -> &UploadIdentity {
         &self.identity
     }

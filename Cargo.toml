@@ -23,5 +23,5 @@ publish = false
 unsafe_code = "forbid"
 
 [workspace.dependencies]
-gpui = { git = "https://github.com/dio16/zed", rev = "bf1429a63e9d04fec0eb49464cb97bbfcb39d5e6", default-features = false, features = ["windows-manifest"] }
-gpui_platform = { git = "https://github.com/dio16/zed", rev = "bf1429a63e9d04fec0eb49464cb97bbfcb39d5e6", default-features = false }
+gpui = { git = "https://github.com/dio16/zed", rev = "70b01ea71a1732dfe148535850c1f61f67488331", default-features = false, features = ["windows-manifest"] }
+gpui_platform = { git = "https://github.com/dio16/zed", rev = "70b01ea71a1732dfe148535850c1f61f67488331", default-features = false }

@@ -518,6 +518,7 @@ struct ServiceInner {
 #[derive(Default)]
 struct ServiceState {
     pools: Vec<(u64, Arc<UploadPool>)>,
+    pending_transfers: Vec<PendingTransfer>,
     frames: Vec<Arc<PreparedImage>>,
     evicted_frames: u64,
     atlas_drop_calls: u64,
@@ -531,6 +532,48 @@ struct ServiceState {
     /// while any pane still holds those pixels, even if the service registry no longer lists them.
     backup_claims: std::collections::BTreeMap<u64, usize>,
 }
+
+struct PendingTransfer {
+    complete: Box<dyn Fn() -> bool + Send + Sync>,
+    pool: Arc<UploadPool>,
+    frame: Arc<PreparedImage>,
+    bytes: u64,
+}
+
+impl ServiceState {
+    fn reap_transfers(&mut self) {
+        if self.pending_transfers.is_empty() {
+            return;
+        }
+        self.pending_transfers.retain(|pending| {
+            let frame = &pending.frame;
+            if !(pending.complete)()
+                || self.backup_claims.contains_key(&frame.origin)
+                || self.frames.iter().any(|other| other.origin == frame.origin)
+            {
+                return true;
+            }
+            let Ok(paint) = frame.paint_state.try_lock() else {
+                return true;
+            };
+            if !paint.consumers.is_empty()
+                || pending
+                    .pool
+                    .confirm_transfer_terminated(&frame.identity)
+                    .is_err()
+            {
+                return true;
+            }
+            self.quarantined_payload_bytes -= pending.bytes;
+            self.released_payload_bytes += pending.bytes;
+            self.quarantined_views
+                .retain(|held| !Arc::ptr_eq(held, frame));
+            false
+        });
+        prune_idle_pools(self);
+    }
+}
+
 impl ImageUploadService {
     /// Obtain the process-wide service. Separate panes/windows must share this value.
     pub fn global() -> Self {
@@ -927,6 +970,7 @@ impl ImageUploadService {
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             self.check_device_generation(identity.device_generation)?;
+            state.reap_transfers();
             if let Some(origin) = origin
                 && let Some(existing) = state
                     .frames
@@ -1349,6 +1393,7 @@ impl ImageUploadService {
             .state
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
+        service.reap_transfers();
         if !service
             .frames
             .iter()
@@ -1413,10 +1458,19 @@ impl ImageUploadService {
                     outcome.released_bytes = bytes;
                 }
             } else {
-                // Dropping an in-flight admission quarantines its payload and keeps it charged to
-                // the pool. `drop_image` only removes an atlas entry; it does not prove the GPU
-                // stopped reading the bytes, so eviction never frees them. The process-wide ledger
-                // bounds how much may stay retained and refuses new work at the cap.
+                // Removing tiles is not completion. Only the original atlas can
+                // witness its submissions. If no marker exists, retain the charge.
+                if paint_state.owner_window.is_some()
+                    && admitted.stage() == UploadStage::Uploading
+                    && let Some(complete) = window.transfer_marker()
+                {
+                    service.pending_transfers.push(PendingTransfer {
+                        complete,
+                        pool: admitted.owning_pool(),
+                        frame: Arc::clone(frame),
+                        bytes,
+                    });
+                }
                 drop(admitted);
                 outcome.quarantined_bytes = bytes;
                 service.quarantined_payload_bytes =
@@ -1561,6 +1615,11 @@ impl ImageUploadService {
     /// one frame however many viewers paint inside it. A closed pane composes nothing, so this is
     /// the release proof it cannot produce itself.
     pub fn note_composed_frame(&self, window: u64) -> u64 {
+        self.inner
+            .state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .reap_transfers();
         let mut frames = self
             .inner
             .window_frames
@@ -3419,6 +3478,52 @@ mod tests {
         assert!(service.detach(&recovered, consumer));
         assert!(service.detach(&frame, consumer));
         assert_eq!(service.counters().consumers, 0);
+    }
+
+    #[test]
+    fn completed_transfer_releases_only_after_the_last_backup() {
+        let _serial = PREPARATION_SERIAL.lock().expect("test serialization");
+        let service = recovery_service();
+        let frame = prepared_for_recovery(&service, 1, false);
+        let mut admission = frame
+            .admission
+            .lock()
+            .expect("admission")
+            .take()
+            .expect("resident");
+        admission.begin_upload().expect("begin transfer");
+        let bytes = admission.bytes();
+        let pool = admission.owning_pool();
+        drop(admission);
+        let ready = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let signal = ready.clone();
+        {
+            let mut state = service.inner.state.lock().expect("service");
+            state.frames.clear();
+            state.quarantined_payload_bytes = bytes;
+            retain_cpu_frame(&mut state, frame.clone());
+            state.pending_transfers.push(PendingTransfer {
+                complete: Box::new(move || signal.load(Ordering::Acquire)),
+                pool: pool.clone(),
+                frame: frame.clone(),
+                bytes,
+            });
+        }
+        service.note_composed_frame(1);
+        assert_eq!(pool.usage().in_flight_stuck, bytes);
+        service.claim_backup(frame.origin);
+        ready.store(true, Ordering::Release);
+        service.note_composed_frame(1);
+        assert_eq!(pool.usage().in_flight_stuck, bytes);
+        service.release_backup_claim(frame.origin);
+        service.note_composed_frame(1);
+        service.note_composed_frame(1);
+        assert!(!pool.has_quarantine());
+        let state = service.inner.state.lock().expect("service");
+        assert_eq!(state.released_payload_bytes, bytes);
+        assert_eq!(state.quarantined_payload_bytes, 0);
+        assert!(state.quarantined_views.is_empty());
+        assert!(state.pending_transfers.is_empty());
     }
 
     #[test]
