@@ -100,16 +100,29 @@ impl InstanceGuard {
             }
             handle
         };
-        let mut options = OpenOptions::new();
-        options.read(true).write(true).create(true).truncate(false);
+        let path = directory.join("desktop.instance");
+        #[cfg(not(windows))]
+        let lock = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(&path);
         #[cfg(windows)]
-        {
+        let lock = {
             use std::os::windows::fs::OpenOptionsExt;
-            options.share_mode(0x3).custom_flags(0x0020_0000); // FILE_FLAG_OPEN_REPARSE_POINT
-        }
-        let lock = options
-            .open(directory.join("desktop.instance"))
-            .map_err(|_| AcquireError::Unavailable(UnavailableReason::OpenLockFile))?;
+            // An exclusive Windows lock needs read access, not file mutation.
+            // Request write access only for creation; never replace an entry.
+            let mut options = OpenOptions::new();
+            options.read(true).share_mode(0x3).custom_flags(0x0020_0000);
+            match options.open(&path) {
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                    options.write(true).create(true).truncate(false).open(&path)
+                }
+                result => result,
+            }
+        };
+        let lock = lock.map_err(|_| AcquireError::Unavailable(UnavailableReason::OpenLockFile))?;
         let metadata = lock
             .metadata()
             .map_err(|_| AcquireError::Unavailable(UnavailableReason::LockMetadata))?;
@@ -228,6 +241,28 @@ mod tests {
                 .count(),
             1
         );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn existing_lock_needs_no_write_access() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let directory = Directory::new();
+        std::fs::create_dir(&directory.0).expect("namespace");
+        let path = directory.0.join("desktop.instance");
+        std::fs::write(&path, b"keep").expect("existing lock file");
+        let _reader = OpenOptions::new()
+            .read(true)
+            .share_mode(1)
+            .open(&path)
+            .expect("deny writes");
+        let owner = InstanceGuard::in_directory(&directory.0).expect("exclusive owner");
+        assert_eq!(
+            InstanceGuard::in_directory(&directory.0).err(),
+            Some(AcquireError::AlreadyRunning)
+        );
+        drop(owner);
+        assert_eq!(std::fs::read(path).expect("unchanged file"), b"keep");
     }
 
     #[cfg(windows)]
