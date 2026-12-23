@@ -2,6 +2,16 @@
 
 Status: **Execution projection of the Desktop Design Canon and canonical component contracts.** Historical freeze-reviewed source: `f3ea37eaba8ed36551b2cfa3d8b370cd01956d70`; this plan update is a documentation-only reconciliation, not covered by that review. The plan owns priority, DAG/milestones, readiness, prerequisites, approval/evidence reporting, and crosswalk—not design contracts. No implementation/UX/Runtime/R0/video approval is granted here.
 
+**Current completion goal — remaining image-first plan.** Complete and verify every retained requirement under Product §§34, 51, 53, 60, 64–65 and 68.1. This scope supersedes earlier execution labels, not historical evidence. Unlisted requirements remain in force. Neither code delivery nor a deferred test counts as acceptance.
+
+| Owner decision | Execution and exit |
+|---|---|
+| Remove B11–B13, C04 | One primary window, fullscreen Artifact and in-window Compare. No detached Artifact/Compare, cross-window GPU management or dedicated same-scale monitor migration campaign. Keep safe bounds restoration, stale-result tests and fixed-scale usability. |
+| Defer F03, F05, F12, F06, F19, F21 | MP-R0C attribution, MP-PUB4 experiments, advanced MP-FLOW3, separate MP-UX1 prototype, installer, signing and formal distribution are outside this exit. Keep baseline measurements, supported Flow, eight comprehension checks in Desktop and internal portable staging. |
+| Implement A02–A06 (COS-M11-EVAL-PROOF → MP-ACC1) | Evaluate content, composition and quality; independently qualify the profile; distinguish abstention from failure; bind a failed criterion to a changed child plan; verify automatic Krea2 regeneration within the original task. Preserve previous candidates, authoritative outcome, evidence and budgets. |
+| Implement B01–B03 (MP-IMG4 → MP-REC2) | Detect ordered completion, release only proven reservations and retire hidden images safely. Verify on the pinned product path, not just a local instrumented backend. |
+| Retained acceptance | Finish MP-AX1/AX2 on the supported matrix and MP-ACC1 end to end including all six failure scenarios. Reconcile MP-ACC2 evidence with every retained card, review and owner decision. Unqualified evaluation, unproven release and missing native or independent evidence remain open. |
+
 **Current Caller decision (2026-10-30): IMPLEMENTATION_AUTHORIZED — SCOPED RESUMPTION.** All audited proposals and remaining Caller permissions are adopted under [ADR-0014](../decisions/ADR-0014-YAGNI-SCOPE-AND-RESUMPTION.md); the global pause is released after canonical reconciliation. [Product §68.1](../architecture/COS_DESKTOP_PRODUCT_UX_ARCHITECTURE.md#681-image-first-initial-release) and [DC-MP-IMG2](../architecture/DESKTOP_DESIGN_CONTRACTS.md#dc-mp-img2) own the initial-release profiles. The [current 62-task authority](IMPLEMENTATION_STATUS_AUDIT.md#9-caller-adoption-and-current-authority-2026-10-30) supersedes old PAUSED/approval-pending fields; [§19.70](#1970-caller-adoption-and-scoped-implementation-resumption-2026-10-30) records this decision. Real technical/external prerequisites remain.
 
 **Current Git workflow (Caller decision 2026-10-30):** implement, repair, document, commit and push directly on `dev`; no new feature/task/review branches. The [owning development-branch policy](../integration/REFINE_TASKERN_EXECUTION_BOUNDARY.md#development-branch) supersedes historical branch directives and separate-dev-integration steps. Exact-SHA Tern review, independent detached Gates and separate main/release authority remain unchanged.
@@ -159,7 +169,7 @@ Except the scoped MP-PUB1 owner ratification above, previously pending DD/RC/UX/
 |---|---|---|
 | **M1 Correctness foundation** | Delta integrity is trustworthy; graph validation is scalable; publication contract frozen | DC-MP-COR1 integrity regressions PASS; DC-MP-COR2 public behavior/error-order parity and same-condition 10k/50k comparison evidence; internal counters optional diagnostics, not an exit gate |
 | **M2 Measurement foundation (R0)** | Repeatable harness, honest NOT_MEASURED reporting, ratified thresholds | rendering §10.1/§11.1/§11.2 executed on the locked shell; ratification record |
-| **M3 UX prototype & validation** | Golden-workflow comprehension validated before production surfaces | UX validation record (canon §65) with the 8 comprehension checks |
+| **M3 UX validation** | Golden-workflow comprehension in the real app | All eight §65 checks with participant observations |
 | **M4 Design system, typography, DPI** | Token/typography system with native evidence | R1 exit: no clipping/missing glyphs/focus/contrast failures in the declared matrix |
 | **M5 State publication & live shell** | Live, revisioned, cancellable projection → window updates | ARC-01 contract implemented; no stale overwrite; local state preserved |
 | **M6 Navigation & task surfaces** | Task Rail, Brief creation, History | Virtualized rail; create flow behind capability+contract; reopen from history |
@@ -173,7 +183,7 @@ Except the scoped MP-PUB1 owner ratification above, previously pending DD/RC/UX/
 | **M14 Recovery & device loss** | R8 hardening + crash/restart behaviour | Plateau/release + device recovery evidence |
 | **M15 Video** | MVP video path *if and only if* authorized; investigation and authorization are separate milestones of their own | VID1/VID2 complete → a recorded capability/authorization decision; VID3/VID4 complete only if the decision authorizes implementation **and** R7 gates pass. An "unavailable" finding completes VID1/VID2 only — the MVP item stays open (it may not be closed by declaring the capability restricted; that would require a Product-owner scope exception). |
 | **M16 Accessibility & polish** | R10 consolidated + R9 polish | R10 matrix; no idle animation/legibility regressions |
-| **M17 Packaging & release** | Installer/portable/updater/diagnostics | Signed artifacts + update/rollback procedure |
+| **M17 Packaging** | Internal portable archive and diagnostics | Clean-user startup, notice inventory and redaction evidence; no distribution |
 | **M18 Product acceptance** | Golden Workflow + canon §63–66 evidence | Acceptance report with all NOT_MEASURED items labelled |
 
 ### 7.2 Dependency DAG (no cycles)
@@ -190,7 +200,6 @@ flowchart TD
     R0A[MP-R0A] --> R0B[MP-R0B]
     R0A --> R0C[MP-R0C]
     R0B --> R0D[MP-R0D]
-    R0C --> R0D
     TYP1[MP-TYP1] --> TYP2[MP-TYP2]
     TYP2 --> PL1[MP-PL1]
     SEC2[MP-SEC2] --> REL3[MP-REL3]
@@ -241,7 +250,7 @@ flowchart TD
 
 This graph contains **62 task nodes and 41 hard implementation edges**. An edge means the dependent implementation cannot start without the upstream task result. The forward-ordered edges are acyclic. Decision/authorization, measurement readiness, conditional Runtime functionality and downstream product acceptance are separate gates, not hard task dependencies. MP-IMG1 local/fixture inputs do not depend on MP-IMG6; MP-IMG5 local/fixture full-view feasibility does not depend on MP-IMG6; MP-NAV4 fixture/local axes and native interaction do not depend on MP-RT4. External-media decode requires the MP-IMG6/MP-SEC3 admission and authorization gates; MP-IMG6 also requires MP-RT2 descriptor transport and MP-RT6 authorization. Production full-detail acceptance requires MP-IMG6; NAV4 real receipt reflection and Runtime acceptance require MP-RT4. Desktop-local REC3 restoration is not blocked by RT3/RT8; task-survival/product acceptance remains conditional on real Runtime evidence. VID1→VID2→VID3→VID4 is an authorization/acceptance sequence, not an implementation dependency chain.
 
-**Non-DAG gate crosswalk:** R0A→R0B/R0C→R0D is the evidence sequence, not a new permission wait; ADR-0008 ratifies declared configurable defaults, not attainment. UX details, typography/AX evidence, Brief/command contracts and actual Runtime capabilities remain conditional gates. DD-01 and Desktop PUB1 permission are already approved. IMG6/RT6/RC-13 gate production media; local IMG1–5 work is not inherently Runtime-blocked. Product §68.1 defers video; route/capability evidence remains necessary on re-entry. No hard DAG edge changes.
+**Non-DAG gate crosswalk:** R0A→R0B→R0D records available evidence; R0C is deferred. ADR-0008 ratifies declared defaults, not attainment. UX, typography/AX evidence, Brief/command contracts and actual Runtime capabilities remain conditional gates. DD-01 and Desktop PUB1 permission remain approved. IMG6/RT6/RC-13 gate production media. Video remains deferred under Product §68.1.
 
 MP-ACC1 retains the complete real-integrated image workflow and failure evidence, including NAV2, IMG5/6, CMP1, INS1/2, FLOW1, NAV3, RT3/4/5/7, REC3 and REL1; actual DD-25 command semantics remain necessary. MP-ACC2 retains the owning contract's supported-image/AX/security/packaging evidence. Product §68.1 is the explicit exception for VID4, REL2 and named deferred OS subpaths: not initial-release exit prerequisites or PASS. Full-target conditions remain in their sole DCs, not hard DAG ancestors.
 
@@ -360,12 +369,12 @@ R0 Caller authorization is received; ADR-0008 ratifies declared configurable gat
 
 #### MP-R0C — Windows scheduling and stall attribution
 - **Hard prereqs:** MP-R0A.
-- **Priority:** P1 · **Status:** LIMITED_COMPLETE R15 source qualification; full visible-stall/physical evidence PARTIAL; permission RECEIVED under ADR-0014 · **Owner:** Desktop/Windows performance owner
-- **Consumers:** MP-R0D, ADR-0007 pin decision record (only if evidence demands).
+- **Priority:** P1 · **Status:** DEFERRED_INITIAL_RELEASE (F03); historical R15 source qualification only. · **Owner:** Desktop/Windows performance owner
+- **Consumers:** future scheduling attribution and ADR-0007 pin review if required.
 - **Design source / acceptance:** [DC-MP-R0C](../architecture/DESKTOP_DESIGN_CONTRACTS.md#dc-mp-r0c). This task implements that frozen contract; scope, API, failure, rollback, tests and accepted behavior may not be redefined here.
 
 #### MP-R0D — R0 ratification record
-- **Hard prereqs:** MP-R0B, MP-R0C.
+- **Hard prereqs:** MP-R0B.
 - **Priority:** P1 · **Status:** RATIFIED_DECLARED_BASIS_NOT_MEASURED under ADR-0008; no repeated ratification request; measured replacement requires actual evidence · **Owner:** Desktop architect + rendering owner
 - **Consumers:** every experiment/phase exit below.
 - **Design source / acceptance:** [DC-MP-R0D](../architecture/DESKTOP_DESIGN_CONTRACTS.md#dc-mp-r0d). This task implements that frozen contract; scope, API, failure, rollback, tests and accepted behavior may not be redefined here.
@@ -374,11 +383,11 @@ R0 Caller authorization is received; ADR-0008 ratifies declared configurable gat
 
 ### 7.7 M3 — UX prototype and validation
 
-#### MP-UX1 — Operable prototype of the Golden Workflow surfaces
+#### MP-UX1 — Golden Workflow comprehension on Desktop
 - **Hard prereqs:** none.
 - **Priority:** P1 · **Status:** LIMITED PROTOTYPE; developer reachability recorded (eight scenarios, 7 PASS / 1 PARTIAL), participants P01 (0 PASS / 3 PARTIAL / 5 FAIL), P02 (3 PASS / 5 PARTIAL / 0 FAIL, §19.99) and P03 on the approved build (8 PASS / 0 PARTIAL / 0 FAIL, §19.101) are recorded, the Caller-approved Flow diagram and three presentation decisions are implemented and reviewed CLEAN (§19.100), and the comprehension exit is `MET_LIMITED` by explicit Product/UX Owner acceptance ([ADR-0016](../decisions/ADR-0016-UX1-LIMITED-COMPREHENSION-ACCEPTANCE.md), 2026-10-31) of P03's self-report, with independent timing, free text, operation traces and production behaviour still NOT_MEASURED; product/UX acceptance is NOT_CLAIMED · **Owner:** Desktop UI (prototype scope), UX owner (validation)
-- **Gate / inputs:** UX-owner authorization to run prototype work; the frozen [compare/viewing question list](../architecture/DESKTOP_DESIGN_CONTRACTS.md#dc-mp-ux2) is the prototype input, not another task-acceptance contract. No code dependency (prototype may use fixture data, explicitly labelled); it runs in parallel with the §7 lanes.
-- **Evidence:** prototype build/run log + validation notes; screenshots where safe.
+- **Current gate:** standalone prototype deferred (F06). Preserve the historical limited record above. The operative input is the real application and the [compare/viewing decisions](../architecture/DESKTOP_DESIGN_CONTRACTS.md#dc-mp-ux2).
+- **Evidence:** application revision, run conditions and per-participant results for all eight Product §65 checks, including failures.
 - **Consumers:** MP-UX2/3/4, MP-NAV*, MP-DOCK*, MP-CMP1, MP-INS*.
 - **Design source / acceptance:** [DC-MP-UX1](../architecture/DESKTOP_DESIGN_CONTRACTS.md#dc-mp-ux1). This task implements that frozen contract; scope, API, failure, rollback, tests and accepted behavior may not be redefined here.
 
@@ -523,6 +532,7 @@ R0 Caller authorization is received; ADR-0008 ratifies declared configurable gat
 
 #### MP-IMG4 — Eviction, lifetime and device generation (R4 "Eviction")
 - **Hard prereqs:** MP-IMG3.
+- **Design gate:** DC-MP-IMG4 requires ordered transfer evidence for the exact admission and separate texture lifetime accounting. Retain unconfirmed charges; no dependency change is authorized.
 - **Priority:** P1 · **Status:** **IMPLEMENTED AND NATIVELY OBSERVED (LIMITED)** (§19.290): consumer ownership (attach/detach, owner window bound at attach, atomic with eviction, idempotent re-attach) gates every release path; `evict` refuses a non-retained frame, a paint in progress, a remaining consumer, a foreign window or an exhausted budget before touching the atlas; a never-uploaded payload is released and an in-flight one stays quarantined because no completion is measurable, with the live staging/in-flight reservations of every generation and the quarantine ledger held to one configurable process capacity (default 64 MiB) and new work refused at the boundary; the close sweep collects pre-paint frames and reports unattributed lock contention separately. **Remaining:** GPU transfer/completion/residency/Present stay `NOT_MEASURED`; retained payloads have no measured release path (a device-teardown proof is MP-REC1's acceptance); MP-REC2 owns long-run plateau acceptance and MP-IMG5 view/zoom/pan. This candidate's independent Gate and review are the next step; **2026-11-08:** the final integrated source at `0312005` passed the internal full gate set (fmt, metadata, dependency rules/self-test, plan ledger 0 findings, clippy 0 warnings, workspace tests 1040 passed / 0 failed / 6 ignored, build `target/debug/cos-desktop.exe` 36,403,712 B sha256 `0b28f72a…`); no new external Gate/Tern receipt is produced under this session's no-external-review directive, so the historical repair-set receipt remains a verification record rather than an implementation gap.
 - **Consumers:** MP-IMG5, MP-REC1, MP-REC2.
 - **Design source / acceptance:** [DC-MP-IMG4](../architecture/DESKTOP_DESIGN_CONTRACTS.md#dc-mp-img4). This task implements that frozen contract; scope, API, failure, rollback, tests and accepted behavior may not be redefined here.
@@ -537,6 +547,7 @@ R0 Caller authorization is received; ADR-0008 ratifies declared configurable gat
 
 #### MP-CMP1 — Compare (R5)
 - **Hard prereqs:** MP-IMG5.
+- **Capacity case:** verify refusal before changing the pair, preservation of authorized panes and explicit retry after safe release at the two-frame limit in the primary window.
 - **Priority:** P1 · **Status:** LOCAL TWO-PANE COMPARE IMPLEMENTED, NATIVELY OBSERVED, REVIEW-CLEAN AND GATED (§19.292); LIMITED. The ratified UX-01 values ([ADR-0015](../decisions/ADR-0015-UX2-DECISION-CLOSURE.md)) are implemented: shared ideal camera with relative-to-fit default and a separate physical 1:1 mode, per-pane clamping without feedback, unlink that keeps each display, candidate-only Swap with transforms and focus kept, per-pair Fit/1:1 in both link states, link-preserving side replacement with pair-wide Fit, explicit unavailable/preview/clipping wording and a same-key shared-upload treatment that decodes once for two panes. Production media acquisition (MP-IMG6/MP-RT6), the R5 reuse/fairness measurement (MP-R0D plus explicit experiment authorization), Runtime/formal-selection integration and product acceptance remain `NOT_RUN`; **2026-11-08:** the fixed 5×4 R5 matrix itself was executed (20 runs / 25 traces, candidate `e3fbfdd`, internal review PASS WITH NOTES 0/0/3, §19.303) with honest source-binding limits, while full-target R5/product acceptance and Runtime/formal-selection integration remain open; the fixture harness is not production adoption.
 - **Owner:** `desktop-gpui` + `ui-model` + media cache
 - **Gate:** UX-01 decision for Compare behavior; MP-R0D + experiment authorization for measured R5 reuse/fairness claims. Local/fixture Compare has no Runtime dependency; MP-ACC1 is the conditional product gate.
@@ -690,6 +701,7 @@ MP-RT1–7 are **RUNTIME_BLOCKED**: Runtime-dependent work may only begin once t
 
 #### MP-REC2 — Cache plateau and release proofs (R8)
 - **Hard prereqs:** MP-IMG4.
+- **Evidence gate — HOLD:** reconcile DC-MP-REC2 per-pane delivery, safe refusal, ordered retirement and actual residency. Instrumented copies cannot establish the pinned product result. Prerequisite edges and contract ownership are unchanged.
 - **Priority:** P1 · **Status:** IMPLEMENTED_WITH_EVIDENCE_HOLD — observation, independent replay and repeated source-bound campaigns are recorded; full physical residency/release acceptance remains HOLD where the owning endpoints are unavailable ([§19.296](#19296-native-cache-lifetime-observation-and-full-contract-hold-2026-11-07)) · **Owner:** `desktop-gpui` + media boundary
 - **Consumers:** MP-ACC2.
 - **Design source / acceptance:** [DC-MP-REC2](../architecture/DESKTOP_DESIGN_CONTRACTS.md#dc-mp-rec2). This task implements that frozen contract; scope, API, failure, rollback, tests and accepted behavior may not be redefined here.
@@ -756,9 +768,10 @@ MP-RT1–7 are **RUNTIME_BLOCKED**: Runtime-dependent work may only begin once t
 
 ### 7.15 M17–M18 — Packaging and acceptance
 
-#### MP-REL1 — Packaging (installer + portable archive)
+#### MP-REL1 — Internal portable packaging
 - **Hard prereqs:** none.
 - **Priority:** P1 · **Status:** INTERNAL PORTABLE STAGING COMPLETE within its limited scope — real staging/preflight, same-user Native smoke and five independent Gates observed; external review CLEAN 0/0/0 on `01bfd3b8` (§19.82). Signed distribution, installer, upgrade/uninstall, clean-user, transitive-dependency/licence closure and product/release acceptance remain OPEN and are not implied by this line. Signed distribution, actual DD-21 certificate/publisher/operator inputs, complete dependency/notice closure and signing/install/uninstall evidence remain external/technical prerequisites, not permission waits; **2026-11-08:** the deterministic offline third-party notice bundle is implemented, measured and wired into the portable v2 staging/preflight (candidates `ac34502`/`57f08d1`/`206f8d3`, internal review PASS WITH NOTES 0/0/3, §19.299); **2026-11-10 (owner-authorized release):** v0.1.0 is published as an **unsigned portable** artifact (release binary + LICENSE/NOTICE + third-party notices + release notes; zip sha256 `73bf6ca1…`); the signed installer/DD-21 certificate and Windows installer lifecycle remain external prerequisites and are explicitly **not** claimed. · **Owner:** release owner + `apps/desktop`
+- **Current scope:** F19/F21 deferred. Keep clean-user no-install verification, dependency and licence closure. Previous delivery does not authorize new distribution.
 - **Consumers:** MP-REL2, MP-ACC2.
 - **Design source / acceptance:** [DC-MP-REL1](../architecture/DESKTOP_DESIGN_CONTRACTS.md#dc-mp-rel1). This task implements that frozen contract; scope, API, failure, rollback, tests and accepted behavior may not be redefined here.
 
@@ -787,7 +800,7 @@ MP-RT1–7 are **RUNTIME_BLOCKED**: Runtime-dependent work may only begin once t
 
 #### MP-ACC2 — Product acceptance matrix (canon §63–66)
 - **Hard prereqs:** none.
-- **Priority:** P0 (product) · **Status:** OWNER_DIRECTIVE_RECORDED (2026-11-09 — the owner approved push and accepted all judgment/decision items; the falsifiable matrix is [acc2-matrix-latest](evidence-published/acc2-matrix-latest/README.md): ACC1 is measured to its declared boundary; AX2 remains open on F1 (focus/AT) and screen-reader/IME/DPI; FLOW3/REL2/video/typography are deferred/conditional by their owning decisions; REC2 remains HOLD where endpoints are unavailable. No self-granted product acceptance or release promotion.) · **Owner:** Product owner
+- **Priority:** P0 (product) · **Status:** OPEN — reconcile the [historical matrix](evidence-published/acc2-matrix-latest/README.md) to current §68.1, including retained AX, real iteration, GPU evidence and supported Flow. Exclusions are not passes. No self-granted acceptance or release promotion. · **Owner:** Product owner
 - **Current AX boundary:** Product §51 supersedes the historical speech, theme and scale-change requirements in the linked matrix. Keyboard focus, native semantics, IME and fixed-scale readability remain required.
 - **Release gate:** apply DC-MP-ACC2 to Product §68.1: retain ACC1, required Flow inspection, REC2, NAV5, PL1, AX2, PUB3, typography and signed-package evidence. VID4, REL2 and named OS subpaths are DEFERRED_INITIAL_RELEASE, not PASS. Hard DAG unchanged; real Runtime acceptance unmet.
 - **Consumers:** release.

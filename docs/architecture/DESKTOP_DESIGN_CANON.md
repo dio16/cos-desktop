@@ -72,6 +72,8 @@ Runtime is the only writer of Task Status, Inner Phase, Iteration, Best Candidat
 
 **Rendering:** pinned GPUI shell is the default. Decode/upload/eviction and graph stages are evidence-gated; custom renderer, video surface implementation and DPI/typography adoption need their stated gates. Numeric targets remain exclusively in rendering §10 and may not be represented as measured or ratified before R0 evidence. Native frame/GPU observations do not establish real Runtime integration.
 
+**GPU retirement boundary (design only):** the backend owns submission ordering, device identity, native queries and texture destruction. A future interface may give `desktop-gpui` an opaque completion ticket for one ordered upload batch. Only the producer may signal it. `desktop-gpui` binds it to the originating pool, admission sequence, owner atlas/window and device generation. `media` receives only confirmation for that exact CPU reservation, never native handles. Equal image keys or reused window IDs cannot replace this binding. No UI-thread GPU wait, direct graphics API in Desktop, new dependency, fork publication or change of pin is authorized.
+
 **Security:** credentials in OS secure store when authorized; no raw secrets, signed locators, private filesystem paths or payload bodies in diagnostics/publication. Bounded queues, cache, retries and retention; all external media and metadata are untrusted. GUI capability restrictions are UX signals, not server authorization. Release/signing/update gates belong to Product/operator/Runtime owners as recorded below.
 
 ## 6. Decision ownership and approval state

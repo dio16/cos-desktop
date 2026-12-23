@@ -1282,6 +1282,10 @@ GPU Texture CacheはLRUを基本とする。
 
 生成RuntimeのVRAMをUIが不必要に圧迫しない。
 
+画像が画面から消えても転送が完了したとは限らない。使用中の画像は強制解放せず、完了を確認できない転送も使用量に含める。
+
+メインウィンドウの画像保持枠は2枚。比較開始・片側変更を受け付けられないときは、認可が続く限り画像・候補名・閲覧位置・変更対象の側を維持する。解放待ちなら待って再選択するよう案内し、表示中の2枚が枠を占めているときは比較を終了して選び直す手順を画面とアクセシビリティ情報に示す。勝手に閉じたり再実行したりしない。再選択時に権限・候補・容量を再確認し、失効した画像は表示しない。正式採用・タスク状態は変更しない。
+
 ---
 
 # 35. Virtualization
@@ -1672,7 +1676,7 @@ Focus locationを常に可視化する。
 
 GPUI componentの独自実装時もAccessibilityを設計対象とする。
 
-Windows での読み上げ対応、画面倍率の変更への追随（倍率の異なる画面間の移動を含む）、OS テーマへの追随（ハイコントラストを含む）は製品対象外とする。これらを検証合格とは数えない。起動時の固定倍率での可読性、同一倍率の複数画面、キーボード操作、日本語 IME、上記の意味情報とコントラストは引き続き必須とする。
+Windows での読み上げ対応、画面倍率の変更への追随、OS テーマへの追随（ハイコントラストを含む）、同一倍率の複数モニター間の移動専用試験は対象外。これらを合格とは数えない。起動時の固定倍率での可読性、通常の移動・復元、キーボード操作、日本語 IME、上記の意味情報とコントラストは引き続き必須とする。
 
 ---
 
@@ -1685,7 +1689,7 @@ Drag & Drop
 Clipboard
 Native file picker
 Fullscreen
-Multiple monitor
+Window placement and safe restoration within available screen bounds
 High DPI
 IME
 Native notifications
@@ -1708,13 +1712,7 @@ Single primary window
 Fullscreen Artifact
 ```
 
-将来：
-
-```text
-Detached Artifact viewer
-Detached Compare
-Detached Flow
-```
+Artifact と Compare はメインウィンドウ内で表示する。独立した Artifact・Compare ウィンドウとウィンドウ間の GPU リソース管理は対象外。全画面表示と同一画面内の2画像比較は維持する。独立した Flow は将来の対象とする。
 
 Core stateはWindowへ所有させない。
 
@@ -1844,17 +1842,7 @@ Log levelとretentionを制御する。
 
 # 60. Distribution
 
-Windowsを第一対象とした場合：
-
-```text
-Signed installer
-+
-portable archive
-```
-
-を提供する。
-
-一般利用者はinstallerを標準とする。
+初版の検証対象は Windows の内部用ポータブルアーカイブとする。インストーラー、コード署名、正式配布は延期する。署名を省略した一般配布は許可しない。
 
 ---
 
@@ -1964,7 +1952,7 @@ Desktop restart
 
 # 65. UX Validation
 
-GPUI本実装前に操作可能Prototypeで以下を確認する。
+独立した試作アプリの作成は延期し、実際の Desktop で以下の8項目を検証する。
 
 ```text
 5秒でTask状態が理解できるか
@@ -2017,7 +2005,7 @@ reconnect
 3. Golden Creative Workflow
 4. Low-fi wireframe
 5. Visual directions
-6. Interactive GPUI prototype
+6. Operable Desktop workflow
 7. UX validation
 8. Design System
 9. ui-model
@@ -2082,10 +2070,10 @@ full video editor
 
 **Accepted profile: `IMAGE_FIRST_INITIAL_RELEASE`.** The Caller adopted the audited scope-reduction proposals and released the implementation pause on 2026-10-30 ([ADR-0014](../decisions/ADR-0014-YAGNI-SCOPE-AND-RESUMPTION.md)). This profile qualifies the full-target requirements above for the first release only; it does not declare that release implemented, validated, accepted or published.
 
-- **Retained workflow:** the complete §64 workflow on supported images: real Task creation, Brief, Start, Candidate/Artifact, Evaluation, next Iteration, Compare, Evidence, read-only Flow/DMLG inspection, Formal Outcome and internal History/reopen. Runtime remains authoritative; fixture operation is not production acceptance. The six failure/recovery cases and §65 operable-prototype/UX checks remain.
-- **Retained Desktop quality:** Task Rail, Dock, Inspector, Command Palette and Stop semantics; drag/drop, clipboard and native picker on supported paths; fullscreen, IME, keyboard/accessibility and fixed-scale multiple-monitor usability within [§51](#51-accessibility), local window restoration, single-instance ownership/shutdown and bounded redacted diagnostics. Supported-matrix evidence is still required; approval is not proof of it.
-- **Retained distribution/security:** signed installer plus portable archive, honest version/protocol compatibility, secure credential boundaries and safe manual verified installation/upgrade. No unsigned delivery, unverified replacement, silent fixture fallback or permission bypass is permitted. Missing certificate/publisher/operator inputs remain external delivery prerequisites.
-- **Deferred from this initial release:** video presentation and synchronized-video comparison (MP-VID2–VID4), native notifications, external OS deep-link registration, conditional file associations, detached Artifact/Compare/Flow windows, and automatic update/stage/restart/rollback delivery (MP-REL2). No new MP-VID1 probe is required merely to ship supported images. Deferring external deep links does not defer internal History/reopen. The full-target behavior in §§52–53 and 61 remains owed for a later release, not marked complete.
+- **Retained workflow:** all §64 stages and six failure cases on supported images, including automatic iteration, comparison, authorized evidence, read-only Flow, formal outcome and History reopening. Apply all eight §65 checks to the real app, not a separate prototype. A fixture cannot prove production behavior.
+- **Retained Desktop quality:** Task Rail, Dock, Inspector, Command Palette, Stop, drag/drop, clipboard, native picker, fullscreen, IME, keyboard and fixed-scale usability within §51, local restoration, single-instance ownership/shutdown and bounded redacted diagnostics. Use one primary window; retain in-window comparison.
+- **Retained distribution/security:** internal portable staging, licence and notice checks, version/protocol compatibility, secure credentials and verified content. No unsigned public delivery, unverified replacement, silent fixture fallback or permission bypass.
+- **Deferred:** separate prototype, Windows-specific stall attribution, large-scale representation experiments, advanced Flow LOD/custom drawing, installer, signing and formal distribution. Retain baseline performance and actual supported-path checks. Existing deferrals remain: video presentation and synchronized comparison (MP-VID2–VID4), native notifications, external deep links, conditional file associations, detached Flow and automatic updates (MP-REL2). No repeat MP-VID1 probe merely for images. Internal History/reopen remains required. Re-entry requires the corresponding evidence, including signature and publisher checks before release.
 - **Admitted image scope:** only codec/dimension/representation classes actually admitted under [DC-MP-IMG2](DESKTOP_DESIGN_CONTRACTS.md#dc-mp-img2)'s `BOUNDED_IMAGE_DECODE` profile. Unsupported classes must expose an independently bounded supported preview or explicit unavailable state. No unconditional 16K/full-detail/region/tiled/colour-fidelity promise is made for this release; unverified behaviour cannot be hidden behind a successful preview. True physical-pixel 1:1 remains required when full detail is offered; previews must not claim original detail.
 - **Acceptance applicability:** §§64–66 remain required for retained, supported paths. Video playback/synchronization and automatic-updater evidence are labelled `DEFERRED_INITIAL_RELEASE`, not PASS; high-resolution image claims are limited to admitted classes. Resource, memory-growth, frame/input, recovery, real-Runtime and accessibility evidence for supported image workflows remain mandatory. MP-ACC1/ACC2 must name this profile and its limits; a disconnected image demonstration cannot satisfy the Golden Workflow.
 - **Re-entry:** deferred features require a concrete consumer/release need and their existing capability, trust and behavioral contracts before implementation. Optional representation/adaptive/custom-rendering alternatives are not obligations of the initial release. Do not add a framework or experiment merely to replace an UNKNOWN label.
