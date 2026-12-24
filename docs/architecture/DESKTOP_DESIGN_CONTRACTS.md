@@ -594,6 +594,7 @@ Local/generated and fixture feasibility may proceed without Runtime. Production 
 **Contract:** Inspector (why is this artifact here?). **Execution ID:** [MP-INS1](../development/IMPLEMENTATION_MASTER_PLAN.md).
 
 - **Scope:** progressive disclosure of Goal/Evaluation (decision, axes, units, confidence, authority)/Evidence summaries/Refinement reason/Outcome; disclosed sections keyed by stable identity and revision; keyboard reachable; no interpretation beyond projection values.
+- **Compact presentation:** keep the task goal, state, Stop, formal marker and next action visible around the expanding artifact. Closed available sections expose concise headings, with summaries on expansion and in accessible names. Keep unavailable reasons explicit.
 - **Non-goals:** no local score interpretation, no "best" computation, no reading of evidence bodies here.
 - **Acceptance:** *detects: missing score rendered as zero, absent outcome rendered as failure, evaluation attributed to the wrong candidate after reorder, disclosure state lost on update.*
 

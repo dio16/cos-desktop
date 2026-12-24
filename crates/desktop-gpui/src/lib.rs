@@ -4502,13 +4502,6 @@ impl Render for Shell {
                 "正式な結果",
                 &text.axes.formal_outcome,
             ));
-        let surface_content = match surface {
-            Surface::Artifact => media_presentation::media_binding_statement(&self.media),
-            Surface::Compare => "",
-            Surface::Flow => {
-                "テスト用データの処理構造を図と一覧で表示します。実際の実行基盤への接続は行っていません。"
-            }
-        };
         let flow_graph_empty = graph.is_empty();
         let flow_updating = authorized_text && flow_rows.is_none() && self.flow_pending.is_some();
         let flow_node_rows = flow_rows
@@ -6221,7 +6214,12 @@ impl Render for Shell {
                                 "作業領域：{}",
                                 surface.label()
                             )))
-                            .children(
+                            .aria_description(SharedString::from(match surface {
+                                Surface::Artifact => media_presentation::media_binding_statement(&self.media),
+                                Surface::Compare => "候補を比較",
+                                Surface::Flow => "処理の流れ",
+                            }))
+                            .child(div().flex().items_center().gap_3().children(
                                 state_text::surface_state_texts(
                                     match surface {
                                         Surface::Artifact => "artifact",
@@ -6235,7 +6233,7 @@ impl Render for Shell {
                                 .map(|text| {
                                     let (name, value, description) =
                                         state_text::accessibility_attributes(&text);
-                                    let shown = SharedString::from(format!("{name}: {value}"));
+                                    let shown = SharedString::from(value.clone());
                                     div()
                                         .id(text.id)
                                         .role(Role::Label)
@@ -6245,16 +6243,15 @@ impl Render for Shell {
                                         .child(shown)
                                 })
                                 .collect::<Vec<_>>(),
-                            )
+                            ).when(surface == Surface::Artifact, |row| row.child(viewed_caption)))
                             .flex_1()
                             .min_w_0()
                             .min_h_0()
                             .overflow_hidden()
-                            .p_6()
+                            .p_2()
                             .flex()
                             .flex_col()
-                            .gap_5()
-                            .child("作業領域")
+                            .gap_1()
                             .child(intervention_strip)
                             .when_some(surface_notice.clone(), |element, notice| {
                                 element.child(
@@ -6284,39 +6281,9 @@ impl Render for Shell {
                                         element.child(compare_panel)
                                     })
                                     .when(surface == Surface::Artifact, |element| {
-                                            element.child(
-                                                div()
-                                                    .w_full()
-                                                    .min_w_0()
-                                                    .flex_1()
-                                                    .flex()
-                                                    .flex_col()
-                                                    .min_h_0()
-                                                    .overflow_hidden()
-                                                    .child(
-                                                        // The owner-approved read-only text exposure:
-                                                        // the central statement is a named value, not
-                                                        // only painted text.
-                                                        div()
-                                                            .id("work-surface-statement")
-                                                            .role(Role::Label)
-                                                            .aria_label(SharedString::from(
-                                                                surface_content,
-                                                            ))
-                                                            .aria_value(SharedString::from(
-                                                                surface_content,
-                                                            ))
-                                                            .w_full()
-                                                            .min_w_0()
-                                                            .child(surface_content),
-                                                    )
-                                                    .child(self.artifact_viewer.clone()),
-                                            )
+                                            element.child(self.artifact_viewer.clone())
                                         },
                                     ),
-                            )
-                            .children(
-                                (surface == Surface::Artifact).then(|| div().child(viewed_caption)),
                             )
                     )
                     .child(
@@ -6329,10 +6296,10 @@ impl Render for Shell {
                             .h_full()
                             .min_h_0()
                             .overflow_hidden()
-                            .p_4()
+                            .p_2()
                             .flex()
                             .flex_col()
-                            .gap_3()
+                            .gap_1()
                             .bg(rgb(contrast::role_color(scheme, 0x202328, colors.raised_face)))
                             .text_color(rgb(contrast::readable_text(
                                 &colors,
@@ -6625,7 +6592,7 @@ impl Render for Shell {
                     .id("loop-dock")
                     .role(Role::Region)
                     .aria_label("反復ごとの候補一覧")
-                    .p_4()
+                    .p_2()
                     .bg(rgb(colors.button_face))
                     .text_color(rgb(contrast::readable_text(
                         &colors,
@@ -6634,7 +6601,7 @@ impl Render for Shell {
                     )))
                     .flex()
                     .flex_col()
-                    .gap_3()
+                    .gap_1()
                     .child(
                         div()
                             .id("dock-ownership")
@@ -6645,9 +6612,7 @@ impl Render for Shell {
                             .aria_value(
                                 "反復ごとの候補一覧。閲覧中と比較対象はこの画面の選択です。正式採用は実行基盤から通知されます。",
                             )
-                            .child(
-                                "反復ごとの候補 — 閲覧中・比較対象はこの画面での選択です。正式採用とは異なります。",
-                            ),
+                            .child("候補一覧　·　閲覧や比較で正式採用は変わりません"),
                     )
                     .child(
                         div()

@@ -567,6 +567,8 @@ R0 Caller authorization is received; ADR-0008 ratifies declared configurable gat
 ### 7.11 M9 — Evaluation, Evidence, Inspector
 
 #### MP-INS1 — Inspector (why is this artifact here?)
+
+- **Compact layout verification:** compare the first-view image area at unchanged window size, then open evidence by keyboard or pointer and verify the current candidate and formal marker remain distinct.
 - **Hard prereqs:** MP-DOCK2.
 - **Priority:** P1 · **Status:** LIMITED NATIVE CLOSURE COMPLETE (projected values, absent outcome, keyboard disclosure, identity-change clearing and the repaired Task-scope gate observed; Tern CLEAN 0/0/0 on `051c6b13`; real Runtime projections, native A→B switching, pixels/DPI and product acceptance remain open); **2026-11-08:** native A→B switch, identity-change clearing and viewed-vs-formal labelling observed, with the keyboard route recorded as state-change-only (candidates `fa19737`/`ae82b9d`/`ca821d1`, final internal review PASS 0 findings, §19.302) · **Owner:** `ui-model` + `desktop-gpui`
 - **Consumers:** MP-INS2/3, MP-ACC1.

@@ -225,9 +225,7 @@ impl Shell {
         let candidate_state: SharedString = if view.candidate.is_none() {
             "候補は表示されていません".into()
         } else if viewed.available {
-            SharedString::from(format!(
-                "閲覧中の候補（この画面での選択）: {viewed_label} — 閲覧先を変えても正式採用は変わりません。"
-            ))
+            SharedString::from(format!("閲覧中: {viewed_label}"))
         } else {
             SharedString::from(format!(
                 "閲覧中の候補（この画面での選択）: {viewed_label} — 現在の認可済み表示情報では利用できません"
@@ -301,7 +299,11 @@ impl Shell {
             };
             let marker = if open { "▾" } else { "▸" };
             let section_label = section.id.label();
-            let header_text = format!("{marker} {section_label} — {state_label}");
+            let header_text = if open || !section.available {
+                format!("{marker} {section_label} — {state_label}")
+            } else {
+                format!("{marker} {section_label}")
+            };
             let revision = Arc::clone(&section.revision);
             let click_revision = Arc::clone(&revision);
             let action_revision = revision;
