@@ -4455,6 +4455,14 @@ impl Render for Shell {
                         )
                     }
                 })
+                .child(icons::symbol(match id {
+                    "state-axis-task-status" => icons::TASK,
+                    "state-axis-inner-phase" => icons::FLOW,
+                    "state-axis-iteration" => icons::REPEAT,
+                    "state-axis-artifact-availability" => icons::IMAGE,
+                    "state-axis-connection" => icons::CONNECTION,
+                    _ => icons::RESULT,
+                }))
                 .child(
                     xs_text
                         .clone()
@@ -4466,7 +4474,13 @@ impl Render for Shell {
                             colors.disabled,
                             colors.button_face,
                         )))
-                        .child(label),
+                        .child(match id {
+                            "state-axis-inner-phase" => "処理段階",
+                            "state-axis-artifact-availability" => "画像",
+                            "state-axis-connection" => "接続",
+                            "state-axis-iteration" => "反復",
+                            _ => label,
+                        }),
                 )
                 .child(value)
         };
@@ -4823,7 +4837,6 @@ impl Render for Shell {
             .flex()
             .flex_col()
             .gap_3()
-            .child("改善の仕組み：候補を生成 → 評価 → 必要なら条件を変えて再生成")
             .child(
                 div()
                     .id("flow-search")
@@ -5145,7 +5158,7 @@ impl Render for Shell {
             } else {
                 contrast::readable_text(&colors, colors.muted_text, colors.disabled_face)
             }))
-            .child("停止の受付状況");
+            .child(icons::caption(icons::HISTORY, "停止の受付状況"));
         let reconcile_button = if reconcile_enabled {
             reconcile_button
                 .cursor_pointer()
@@ -5427,9 +5440,7 @@ impl Render for Shell {
                 let active = dock_active.as_ref() == Some(&identity);
                 let compared =
                     compare_pair.is_some_and(|pair| pair.iter().any(|side| side.0 == identity));
-                let formal = formal_candidates
-                    .iter()
-                    .any(|reference| reference == &identity);
+                let formal = formal_candidates.binary_search(&identity).is_ok();
                 let row_visual = shell_style::dock_row_visual(
                     match (selected, active) {
                         (true, true) => shell_style::RowState::SelectedAndFocused,
@@ -5555,11 +5566,7 @@ impl Render for Shell {
                                     // The label colour comes from the state model, which chose it
                                     // for contrast against this row's actual surface.
                                     .text_color(rgb(row_visual.text))
-                                    .child(SharedString::from(format!(
-                                        "{}{}",
-                                        if group_start { "▸ " } else { "" },
-                                        shell_style::dock_row_text(&label, &row_visual)
-                                    ))),
+                                    .child(SharedString::from(label)),
                             )
                             .child(xs_text.clone().apply(div()).truncate().child(state_label))
                             .when(formal, |element| {
@@ -5572,8 +5579,7 @@ impl Render for Shell {
                                             colors.focus,
                                             colors.button_face,
                                         )))
-                                        .truncate()
-                                        .child(SharedString::from("正式採用（実行基盤から通知）")),
+                                        .child(icons::caption(icons::RESULT, "正式採用")),
                                 )
                             }),
                     )
@@ -5737,6 +5743,9 @@ impl Render for Shell {
                         ),
                         |element| element.aria_active_descendant(),
                     )
+                    .child(div().flex().items_center().gap_2()
+                        .child(icons::symbol(icons::TASK))
+                        .child(div().flex_1().min_w_0().child(SharedString::new(Arc::clone(&row.title)))))
                     .children(
                         state_text::rail_row_state_texts(
                             task.as_str(),
@@ -5746,9 +5755,10 @@ impl Render for Shell {
                             row.attention.unavailable_reference,
                         )
                         .into_iter()
-                        .map(|text| {
+                        .enumerate()
+                        .map(|(axis, text)| {
                             let (name, value, description) = state_text::accessibility_attributes(&text);
-                            let shown = SharedString::from(format!("{name}: {value}"));
+                            let shown = SharedString::from(value.clone());
                             div()
                                 .id(text.id)
                                 .role(Role::Label)
@@ -5757,11 +5767,18 @@ impl Render for Shell {
                                 .aria_label(SharedString::from(name))
                                 .aria_value(SharedString::from(value))
                                 .aria_description(SharedString::from(description))
+                                .flex().items_center().gap_2()
+                                .child(icons::symbol(match axis {
+                                    0 => icons::TASK,
+                                    1 => icons::FLOW,
+                                    2 => icons::REPEAT,
+                                    _ => "\u{e7ba}",
+                                }))
                                 .child(shown)
                         })
                         .collect::<Vec<_>>(),
                     )
-                    .children(
+                    .child(div().flex().items_center().gap_2().children(
                         [
                             selected.then_some((
                                 "選択中",
@@ -5787,9 +5804,9 @@ impl Render for Shell {
                                 } else {
                                     colors.text
                                 }))
-                                .child(text)
+                                .child(icons::symbol(if text == "選択中" { icons::SELECTED } else { icons::KEYBOARD }))
                         }),
-                    )
+                    ))
                     .w_full()
                     .flex()
                     .flex_col()
@@ -5816,14 +5833,7 @@ impl Render for Shell {
                     } else {
                         colors.text
                     }))
-                    .child(SharedString::new(Arc::clone(&row.display_id)))
-                    .child(SharedString::new(Arc::clone(&row.title)))
-                    .child(SharedString::from(format!(
-                        "{}・処理段階 {}・反復 {}",
-                        task_status_label(&row.task_status),
-                        row.inner_phase,
-                        row.iteration_index.map_or("情報なし".to_owned(), |value| value.to_string())
-                    )))
+                    .child(div().truncate().child(SharedString::new(Arc::clone(&row.display_id))))
                     .children(
                         [
                             row.attention.stale_connection.then_some("接続情報が古い状態です"),
@@ -6112,7 +6122,7 @@ impl Render for Shell {
                                     .on_click(cx.listener(|this, _, window, cx| {
                                         this.brief_open_surface(window, cx);
                                     }))
-                                    .child("+ 新しいタスク"),
+                                    .child(icons::caption(icons::ADD, "新規")),
                             )
                             .child(
                                 div()
@@ -6131,6 +6141,9 @@ impl Render for Shell {
                                     .border_color(rgb(colors.border))
                                     .bg(rgb(colors.background))
                                     .relative()
+                                    .when(query_text.is_empty() && !self.rail_input_focus.is_focused(window), |input| {
+                                        input.gap_2().child(icons::symbol(icons::SEARCH))
+                                    })
                                     .child(SharedString::from(if query_text.is_empty()
                                         && !self.rail_input_focus.is_focused(window)
                                     {
@@ -6255,6 +6268,8 @@ impl Render for Shell {
                                     .role(Role::Label)
                                     .aria_label(viewed_caption.clone())
                                     .aria_value(viewed_caption.clone())
+                                    .flex().items_center().gap_2()
+                                    .when(viewed_formal, |caption| caption.child(icons::symbol(icons::RESULT)))
                                     .child(viewed_caption)
                             )))
                             .flex_1()
@@ -6379,11 +6394,11 @@ impl Render for Shell {
                                                             });
                                                         }
                                                     })
-                                                    .child(if diagnostics_open {
-                                                        "診断情報を閉じる"
+                                                    .child(icons::caption(icons::SETTINGS, if diagnostics_open {
+                                                        "診断を閉じる"
                                                     } else {
-                                                        "診断情報を開く：Ctrl+D"
-                                                    }),
+                                                        "診断"
+                                                    })),
                                             )
                                             .child(if diagnostics_open {
                                                 div()
@@ -6734,7 +6749,13 @@ impl Render for Shell {
                                 )))
                             })
                             .when(!compare_unavailable, |element| element.cursor_pointer())
-                            .child(SharedString::from(label))
+                            .flex().items_center().gap_2()
+                            .child(icons::symbol(match item {
+                                Surface::Artifact => icons::IMAGE,
+                                Surface::Compare => icons::COMPARE,
+                                Surface::Flow => icons::FLOW,
+                            }))
+                            .child(if compare_unavailable { SharedString::from(label) } else { item.label().into() })
                             .when(!compare_unavailable, |element| {
                                 element
                                     .on_click(cx.listener(move |this, _, window, cx| {
@@ -8415,7 +8436,7 @@ mod media_refetch_tests {
             .find("\n#[cfg(test)]\nmod tests {")
             .expect("the viewer test module marker")];
         for needle in [
-            "button(\"viewer-refetch\", \"メディアを再取得 (R)\")",
+            "button(\"viewer-refetch\", \"メディアを再取得 (R)\"",
             ".role(Role::Button)",
             ".aria_label(label)",
             "KeyBinding::new(\"r\", ViewerRefetch, Some(\"ImageViewer\"))",

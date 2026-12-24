@@ -817,6 +817,7 @@ Local/generated and fixture feasibility may proceed without Runtime. Production 
 **Contract:** Visual polish (R9). **Execution ID:** [MP-PL1](../development/IMPLEMENTATION_MASTER_PLAN.md).
 
 - **Scope:** icons/motion/depth/focus polish with measured cost; earlier visual gates remain in force; no idle animation.
+- **Icon-first shell:** consistent symbols for navigation, viewer tools, state axes, inspector and improvement stages; preserve accessible Japanese names and keyboard actions, show viewer tool hints on hover, and retain visible denial and formal-selection text. A native spot check does not close the TYP2 matrix.
 - **Acceptance:** *detects: polish that degrades legibility or adds idle GPU work, shadow cost outside popup budget.*
 
 ## DC-MP-REL1

@@ -5,6 +5,7 @@
 //! score, best candidate, outcome or evidence body is inferred, computed or fetched.
 //! Disclosure state is derived-only local state keyed by section revision.
 
+use crate::icons;
 use std::sync::Arc;
 
 use desktop_protocol::{EvaluationId, TaskId};
@@ -260,7 +261,7 @@ impl Shell {
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.history_open_surface(window, cx);
                     }))
-                    .child("履歴を開く（Ctrl+H）"),
+                    .child(icons::caption(icons::HISTORY, "履歴")),
             );
         }
 
@@ -340,6 +341,8 @@ impl Shell {
                     xs_text
                         .clone()
                         .apply(div())
+                        .flex_1()
+                        .min_w_0()
                         .child(SharedString::from(header_text)),
                 )
                 .on_click(cx.listener(move |this, _, window, cx| {

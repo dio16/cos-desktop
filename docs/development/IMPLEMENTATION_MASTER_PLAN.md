@@ -777,6 +777,8 @@ Second owner walkthrough (`7765a918`, same §65 order): (1) status unclear; (2) 
 - **Keyboard follow-up (2026-12-20, release `00dfc9d`):** Tab reached the authenticated Krea2 recipe without a mouse; Enter selected it and enabled Submit for the valid draft. Reverse traversal returned focus to the recipe (visible border); Escape dismissed the draft without submission. The single-recipe run does not cover multiple recipes, NVDA announcements or all product workflows.
 
 #### MP-PL1 — Visual polish (R9)
+
+- Verify the icon-first shell in the native window: distinguish fit, zoom and fullscreen, navigate by keyboard, check Japanese control names, unavailable actions and formal selection. Keep the complete DPI and rendering gate separate.
 - **Hard prereqs:** MP-TYP2.
 - **Priority:** P2 · **Status:** DESIGN_GATE_REQUIRED (depends on MP-TYP2 and on DD-04b typography adoption) · **Owner:** `desktop-gpui`
 - **Consumers:** MP-ACC2.

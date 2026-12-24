@@ -1709,7 +1709,8 @@ impl Render for ImageViewer {
                 this.zoom((f32::from(delta.y) as f64 * 0.005).clamp(-1.0, 1.0).exp(), Some(cursor), cx);
                 cx.stop_propagation();
             })).child(frame_canvas);
-        let button = |id: &'static str, label: &'static str| {
+        use crate::icons;
+        let button = |id: &'static str, label: &'static str, glyph: &'static str| {
             div()
                 .id(id)
                 .role(Role::Button)
@@ -1742,7 +1743,7 @@ impl Render for ImageViewer {
                             },
                         )))
                         .child(crate::accessibility::DisabledState {
-                            inner: button("viewer-one", "物理ピクセル1:1 (1)").on_click(
+                            inner: button("viewer-one", "物理ピクセル1:1 (1)", "1:1").on_click(
                                 cx.listener(|this, _, window, cx| {
                                     this.one(cx);
                                     this.focus.focus(window, cx);
@@ -1773,7 +1774,7 @@ impl Render for ImageViewer {
                         // double click or key repeat cannot start a second resolution.
                         .when(self.media_refetch_offered(), |element| {
                             element.child(
-                                button("viewer-refetch", "メディアを再取得 (R)")
+                                button("viewer-refetch", "メディアを再取得 (R)", icons::RETRY)
                                     .on_click(cx.listener(|this, _, window, cx| {
                                         if this.request_media_refetch(cx) {
                                             this.focus.focus(window, cx);
