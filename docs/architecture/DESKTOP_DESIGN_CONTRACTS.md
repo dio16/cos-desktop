@@ -476,7 +476,7 @@ Frame/staging/rx limits remain Protocol-owned; grant IDs ≤448, pending reads/i
 - **Acceptance:** *detects: compare silently swapping in another candidate, viewed identity lost on removal, history order derived locally.*
 
 - **Approved behaviour (UX-01 closure, [ADR-0010](../decisions/ADR-0010-UX01-DOCK-CLOSURE.md), owner-ratified 2026-10-25):**
-  - **D-1 Initial view:** with no persisted reference the viewed candidate is *explicitly empty*; nothing is auto-selected and no Runtime "current" candidate is auto-shown.
+  - **D-1 Initial view (owner revision superseding ADR-0010 D-1):** Honor a saved viewed reference first, including a missing-reference notice without substitution. Otherwise, on the first nonempty task timeline show its unique formally selected candidate, or its sole candidate if none is formally selected. Prompt for a choice when ambiguous. Set viewed only, never Compare or formal state. Do not repeat this choice on projection updates.
   - **D-2 Cardinality:** zero candidates gives an empty dock and surface; one candidate allows viewing while Compare is unavailable **with a stated reason**.
   - **D-3 Selection transitions:** every explicit selection sets *viewed* and the artifact surface to that candidate; while Compare is inactive the first selection fills side A, the second fills side B and switches the surface to Compare; while Compare is active a plain selection changes *viewed only*, and a change-side action updates that side without changing viewed. A side is never silently replaced.
   - **D-4 Viewed disappearing:** the reference is kept and the surface shows an explicit unavailable state until the user acts — no automatic clear, no automatic replacement.

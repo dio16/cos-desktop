@@ -491,6 +491,7 @@ R0 Caller authorization is received; ADR-0008 ratifies declared configurable gat
 #### MP-DOCK2 — Iteration/history timeline, viewed/compare persistence, unavailable policy
 - **Hard prereqs:** MP-DOCK1.
 - **Priority:** P1 · **Status:** LIMITED NATIVE CLOSURE COMPLETE (D-1/D-3/D-7/D-8/D-10/D-13 + Ctrl+Tab admission observed; Tern CLEAN 0/0/0 on `26165014`; product acceptance and the non-reproducible branches remain open) · **Owner:** `ui-model`
+- **D-1 revision:** Prior empty-start evidence is historical. Verify saved → unique formal → sole candidate, ambiguous choice prompt, and no automatic Compare or subsequent replacement per DC-MP-DOCK2.
 - **Consumers:** MP-INS1, MP-ACC1.
 - **Design source / acceptance:** [DC-MP-DOCK2](../architecture/DESKTOP_DESIGN_CONTRACTS.md#dc-mp-dock2). This task implements that frozen contract; scope, API, failure, rollback, tests and accepted behavior may not be redefined here.
 
@@ -762,6 +763,8 @@ MP-RT1–7 are **RUNTIME_BLOCKED**: Runtime-dependent work may only begin once t
 - **Design source / acceptance:** [DC-MP-AX1](../architecture/DESKTOP_DESIGN_CONTRACTS.md#dc-mp-ax1). This task implements that frozen contract; scope, API, failure, rollback, tests and accepted behavior may not be redefined here.
 
 #### MP-AX2 — Usability and keyboard verification runs
+
+Owner walkthrough (§65, connected Desktop, one candidate; not acceptance): (1) excessive text obscured purpose; (2) text dominated first impression; (3) next action unclear; (4) formal selection identifiable after prolonged reading; (5) evidence reached from right pane; (6) Compare attempted but unavailable with one candidate; (7) Flow entered and exited without understanding it; (8) Stop guessed, not confidently identified. Comprehension remains open.
 - **Hard prereqs:** MP-AX1.
 - **Priority:** P2 · **Status:** LIMITED NATIVE VERIFICATION COMPLETE (historical 12-operation matrix: 11 PASS / 1 PARTIAL; review 0/0/0 on `84f842a3`). Production workflow and §65 comprehension coverage remain partial under §51. · **Owner:** Product/UX + Desktop
 - **Windows Inspector (`a6f1d5f371`, isolated Runtime):** Enter on 判断の根拠 then Tab reached 評価 1. Enter showed the evidence row; Tab reached 改善 and Shift+Tab returned. Space hid the row and Shift+Tab returned to 判断の根拠. This verifies keyboard traversal and expansion, not comprehension or the entire workflow.

@@ -923,6 +923,7 @@ pub struct Shell {
     pending_restore_viewed: Option<desktop_protocol::CandidateRef>,
     pending_restore_compare: Option<[desktop_protocol::CandidateRef; 2]>,
     restore_presentation_done: bool,
+    initial_view_task: Option<TaskId>,
     restore_notice: Option<String>,
     /// A closed, user-facing reason for a refused surface action (ADR-0010 D-2).
     surface_notice: Option<String>,
@@ -1274,6 +1275,7 @@ impl Shell {
             pending_restore_viewed: restored.viewed,
             pending_restore_compare: restored.compare,
             restore_presentation_done: false,
+            initial_view_task: None,
             restore_notice: None,
             surface_notice: None,
             inspector_disclosure: ui_model::inspector::Disclosure::default(),
@@ -1548,6 +1550,7 @@ impl Shell {
                         this.rail_selection_pending = false;
                         let candidates = Arc::clone(&this.cache.text().artifacts);
                         let task = this.cache.text().task.clone();
+                        let saved = this.pending_restore_viewed.is_some();
                         this.apply_restored_presentation(&candidates, task.as_ref(), cx);
                         this.sync_artifact_media(cx);
                         this.sync_compare_media(cx);
