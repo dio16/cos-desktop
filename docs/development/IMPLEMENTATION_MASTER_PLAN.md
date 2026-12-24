@@ -767,6 +767,8 @@ MP-RT1–7 are **RUNTIME_BLOCKED**: Runtime-dependent work may only begin once t
 #### MP-AX2 — Usability and keyboard verification runs
 
 Owner walkthrough (§65, connected Desktop, one candidate; not acceptance): (1) excessive text obscured purpose; (2) text dominated first impression; (3) next action unclear; (4) formal selection identifiable after prolonged reading; (5) evidence reached from right pane; (6) Compare attempted but unavailable with one candidate; (7) Flow entered and exited without understanding it; (8) Stop guessed, not confidently identified. Comprehension remains open.
+
+Second owner walkthrough (`7765a918`, same §65 order): (1) status unclear; (2) central image noticed first; (3) improvement loop unclear; (4) selection unclear; (5) evidence reachable; (6) comparison requirements unclear; (7) returned from Flow without understanding it; (8) intervention unclear. Enter reopened and closed evidence after pointer focus. Not keyboard-only acceptance.
 - **Hard prereqs:** MP-AX1.
 - **Priority:** P2 · **Status:** LIMITED NATIVE VERIFICATION COMPLETE (historical 12-operation matrix: 11 PASS / 1 PARTIAL; review 0/0/0 on `84f842a3`). Production workflow and §65 comprehension coverage remain partial under §51. · **Owner:** Product/UX + Desktop
 - **Windows Inspector (`a6f1d5f371`, isolated Runtime):** Enter on 判断の根拠 then Tab reached 評価 1. Enter showed the evidence row; Tab reached 改善 and Shift+Tab returned. Space hid the row and Shift+Tab returned to 判断の根拠. This verifies keyboard traversal and expansion, not comprehension or the entire workflow.

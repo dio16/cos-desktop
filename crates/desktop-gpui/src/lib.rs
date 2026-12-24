@@ -4180,10 +4180,15 @@ impl Render for Shell {
                             .into(),
                     )
             }
+        } else if !stop_enabled {
+            (
+                "このタスクは今は停止できません".into(),
+                SharedString::new(Arc::clone(&stop_disabled_reason)),
+            )
         } else {
             (
-                "この画面から停止要求は送っていません".into(),
-                "停止要求を1回送ります。受付状況とタスクの終了結果は別に確認します。".into(),
+                "処理を中断したいときは「タスクを停止」を押してください".into(),
+                "停止要求はまだ送っていません。受付後も、終了したかどうかはタスク全体の状態で確認してください。".into(),
             )
         };
         let reconcile_enabled = receipt_availability.enabled;
@@ -4466,17 +4471,17 @@ impl Render for Shell {
                 .child(value)
         };
         // LIMITED-CONTRAST-END axis-cell
+        let task_status = axis_cell(
+            "state-axis-task-status",
+            "タスク全体",
+            &text.axes.task_status,
+        );
         let axis_row_one = div()
             .flex()
             .gap_4()
             .child(axis_cell(
-                "state-axis-task-status",
-                "タスクの状態",
-                &text.axes.task_status,
-            ))
-            .child(axis_cell(
                 "state-axis-inner-phase",
-                "処理段階",
+                "個別の処理段階（全体の状態とは別）",
                 &text.axes.inner_phase,
             ))
             .child(axis_cell(
@@ -4818,6 +4823,7 @@ impl Render for Shell {
             .flex()
             .flex_col()
             .gap_3()
+            .child("改善の仕組み：候補を生成 → 評価 → 必要なら条件を変えて再生成")
             .child(
                 div()
                     .id("flow-search")
@@ -6243,7 +6249,14 @@ impl Render for Shell {
                                         .child(shown)
                                 })
                                 .collect::<Vec<_>>(),
-                            ).when(surface == Surface::Artifact, |row| row.child(viewed_caption)))
+                            ).when(surface == Surface::Artifact, |row| row.child(
+                                div()
+                                    .id("artifact-viewed-caption")
+                                    .role(Role::Label)
+                                    .aria_label(viewed_caption.clone())
+                                    .aria_value(viewed_caption.clone())
+                                    .child(viewed_caption)
+                            )))
                             .flex_1()
                             .min_w_0()
                             .min_h_0()
@@ -6669,7 +6682,7 @@ impl Render for Shell {
                         let compare_unavailable = item == Surface::Compare
                             && dock::compare_unavailable_reason(artifacts.len()).is_some();
                         let label = if compare_unavailable {
-                            format!("{} — 候補を2つ選ぶ必要があります", item.label())
+                            format!("比較には候補が2つ必要です（現在{}件）", artifacts.len())
                         } else {
                             format!("{}  Ctrl+{}", item.label(), index + 1)
                         };

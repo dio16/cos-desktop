@@ -809,6 +809,7 @@ Local/generated and fixture feasibility may proceed without Runtime. Production 
 **Contract:** Usability and keyboard verification runs. **Execution ID:** [MP-AX2](../development/IMPLEMENTATION_MASTER_PLAN.md).
 
 - **Scope:** verify the canon §65 comprehension checks on the real shell, keyboard-completability of major workflows and Compare/Inspector keyboard paths, including native focus, names and state within §51. Record excluded configurations separately from passes.
+- **Comprehension:** distinguish task status from the reported phase, general improvement guidance from observed execution, and the viewed candidate from formal selection. Show actual candidate count when comparison is unavailable and the current denial reason for Stop without obscuring pending requests.
 - **Acceptance:** *detects: workflow reachable only by mouse, palette action missing for a canon product action.*
 
 ## DC-MP-PL1
