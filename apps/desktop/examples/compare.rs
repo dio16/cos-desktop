@@ -673,9 +673,23 @@ fn start_lifetime(cx: &mut Context<CompareDemo>, variant: &'static str, recovery
             cx.notify();
         });
         background.timer(Duration::from_secs(1)).await;
+        // Eviction queues the final transfer probes. Give the closed scene a bounded
+        // chance to compose again; only the service can confirm actual completion.
+        let service = desktop_gpui::image_upload::ImageUploadService::global();
+        let _ = this.update_in(cx, |_, window, cx| {
+            let _ = service.evict_owned_by(window);
+            cx.notify();
+        });
+        let teardown_start = Instant::now();
+        while teardown_start.elapsed() < Duration::from_secs(1) {
+            background.timer(Duration::from_millis(32)).await;
+            if service.counters().quarantined_frames == 0
+                || this.update_in(cx, |_, _, cx| cx.notify()).is_err()
+            {
+                break;
+            }
+        }
         if let Ok(sample) = this.update_in(cx, |demo, window, cx| {
-            // Use the ordinary safe eviction result, never forget a live consumer to fake release.
-            let _ = desktop_gpui::image_upload::ImageUploadService::global().evict_owned_by(window);
             capture(
                 demo,
                 window,
