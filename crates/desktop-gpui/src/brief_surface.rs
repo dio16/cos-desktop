@@ -282,6 +282,14 @@ impl Shell {
             cx.notify();
             return;
         }
+        if !crate::shell_modal_can_open(
+            crate::ShellModal::Brief,
+            self.brief_open,
+            self.history_open,
+            self.palette_open,
+        ) {
+            return;
+        }
         self.brief_open = true;
         self.brief_form = ui_model::brief::BriefForm::new();
         self.brief_catalog_state = BriefCatalogState::Loading;
@@ -1001,23 +1009,37 @@ impl Shell {
             } else {
                 "提出は現在できません"
             };
+            let submit_focused = self.brief_submit_focus.is_focused(window);
             actions.push(
                 div()
                     .id("brief-submit")
                     .role(Role::Button)
                     .aria_label(if enabled {
-                        "ブリーフを提出"
+                        "タスクを作成"
                     } else {
-                        "ブリーフを提出（無効）"
+                        "タスクを作成（無効）"
                     })
                     .track_focus(&self.brief_submit_focus)
                     .aria_description(SharedString::from(if enabled {
-                        "入力を検証して提出します"
+                        "入力した目的と方向性を新しいタスクとして登録します"
                     } else {
                         disabled_reason
                     }))
                     .when(enabled, |element| {
-                        element.on_click(cx.listener(|this, _, _, cx| this.brief_submit(cx)))
+                        let mut element =
+                            element.on_click(cx.listener(|this, _, _, cx| this.brief_submit(cx)));
+                        if !submit_focused {
+                            element = element
+                                .hover(move |style| {
+                                    crate::shell_style::interaction_hover(
+                                        style,
+                                        &colors,
+                                        colors.button_face,
+                                    )
+                                })
+                                .active(|style| style.opacity(0.88));
+                        }
+                        element
                     })
                     .px_3()
                     .py_1()
@@ -1032,7 +1054,11 @@ impl Shell {
                     } else {
                         colors.disabled
                     }))
-                    .child(if busy { "送信中" } else { "提出" })
+                    .child(if busy {
+                        "送信中"
+                    } else {
+                        "タスクを作成"
+                    })
                     .into_any_element(),
             );
         }

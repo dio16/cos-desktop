@@ -294,6 +294,15 @@ pub(crate) fn selection_indicator(colors: &crate::contrast::ShellColors, surface
     )
 }
 
+/// Hover feedback that never moves layout or covers a focus outline.
+pub(crate) fn interaction_hover(
+    style: gpui::StyleRefinement,
+    colors: &crate::contrast::ShellColors,
+    surface: u32,
+) -> gpui::StyleRefinement {
+    style.border_color(gpui::rgb(selection_indicator(colors, surface)))
+}
+
 /// The resting boundary of an interactive control (a list row, a strip row).
 ///
 /// The owner decision of 2026-11-05 keeps it decorative: the control is identified by its label and

@@ -1753,12 +1753,21 @@ impl Render for ImageViewer {
                     div()
                         .flex()
                         .gap_2()
-                        .child(button("viewer-fit", "全体表示 (0)", icons::FIT).on_click(
-                            cx.listener(|this, _, window, cx| {
-                                this.change(ViewTransform::fit, cx);
-                                this.focus.focus(window, cx);
-                            }),
-                        ))
+                        .child(
+                            button("viewer-fit", "全体表示 (0)", icons::FIT)
+                                .hover(move |style| {
+                                    crate::shell_style::interaction_hover(
+                                        style,
+                                        &palette.colors,
+                                        palette.colors.button_face,
+                                    )
+                                })
+                                .active(|style| style.opacity(0.88))
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.change(ViewTransform::fit, cx);
+                                    this.focus.focus(window, cx);
+                                })),
+                        )
                         .child(crate::accessibility::DisabledState {
                             inner: button("viewer-one", "物理ピクセル1:1 (1)", "1:1").on_click(
                                 cx.listener(|this, _, window, cx| {
@@ -1768,24 +1777,50 @@ impl Render for ImageViewer {
                             ),
                             disabled: preview,
                         })
-                        .child(button("viewer-in", "拡大 (+)", icons::ZOOM_IN).on_click(
-                            cx.listener(|this, _, window, cx| {
-                                this.zoom(1.25, None, cx);
-                                this.focus.focus(window, cx);
-                            }),
-                        ))
-                        .child(button("viewer-out", "縮小 (-)", icons::ZOOM_OUT).on_click(
-                            cx.listener(|this, _, window, cx| {
-                                this.zoom(0.8, None, cx);
-                                this.focus.focus(window, cx);
-                            }),
-                        ))
+                        .child(
+                            button("viewer-in", "拡大 (+)", icons::ZOOM_IN)
+                                .hover(move |style| {
+                                    crate::shell_style::interaction_hover(
+                                        style,
+                                        &palette.colors,
+                                        palette.colors.button_face,
+                                    )
+                                })
+                                .active(|style| style.opacity(0.88))
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.zoom(1.25, None, cx);
+                                    this.focus.focus(window, cx);
+                                })),
+                        )
+                        .child(
+                            button("viewer-out", "縮小 (-)", icons::ZOOM_OUT)
+                                .hover(move |style| {
+                                    crate::shell_style::interaction_hover(
+                                        style,
+                                        &palette.colors,
+                                        palette.colors.button_face,
+                                    )
+                                })
+                                .active(|style| style.opacity(0.88))
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.zoom(0.8, None, cx);
+                                    this.focus.focus(window, cx);
+                                })),
+                        )
                         .child(
                             button(
                                 "viewer-fullscreen",
                                 "全画面 / 復帰 (F11)",
                                 icons::FULLSCREEN,
                             )
+                            .hover(move |style| {
+                                crate::shell_style::interaction_hover(
+                                    style,
+                                    &palette.colors,
+                                    palette.colors.button_face,
+                                )
+                            })
+                            .active(|style| style.opacity(0.88))
                             .on_click(
                                 cx.listener(|this, _, window, cx| this.fullscreen(window, cx)),
                             ),
@@ -1799,6 +1834,14 @@ impl Render for ImageViewer {
                         .when(self.media_refetch_offered(), |element| {
                             element.child(
                                 button("viewer-refetch", "メディアを再取得 (R)", icons::RETRY)
+                                    .hover(move |style| {
+                                        crate::shell_style::interaction_hover(
+                                            style,
+                                            &palette.colors,
+                                            palette.colors.button_face,
+                                        )
+                                    })
+                                    .active(|style| style.opacity(0.88))
                                     .on_click(cx.listener(|this, _, window, cx| {
                                         if this.request_media_refetch(cx) {
                                             this.focus.focus(window, cx);

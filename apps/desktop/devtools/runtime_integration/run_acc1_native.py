@@ -1082,18 +1082,18 @@ class Ctx:
             recipe_method = "synthetic_wm_lbutton_at_uia_bounds"
         step["recipe"] = {"method": recipe_method, "result": recipe}
         names_before = list(ui.dump().get("names") or [])
-        enabled = "ブリーフを提出" in names_before
+        enabled = "タスクを作成" in names_before
         step["submit_enabled"] = enabled
-        step["submit_disabled_label_present"] = "ブリーフを提出（無効）" in names_before
+        step["submit_disabled_label_present"] = "タスクを作成（無効）" in names_before
         step["uia_filled"] = uia_snapshot(ui, "brief-filled")
         if not enabled:
             step.update(verdict="FAIL", error="submit stayed disabled after the native form entry")
             self.record["steps"]["brief"] = step
             return step
-        submit = ui.invoke("ブリーフを提出")
+        submit = ui.invoke("タスクを作成")
         step["submit_method"] = "uia_invoke"
         if not submit.get("invoked"):
-            submit = ui.click("ブリーフを提出")
+            submit = ui.click("タスクを作成")
             step["submit_method"] = "synthetic_wm_lbutton_at_uia_bounds"
         step["submit"] = submit
         task_ref = ""

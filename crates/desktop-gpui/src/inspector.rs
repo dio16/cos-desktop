@@ -298,32 +298,34 @@ impl Shell {
                         .unwrap_or("表示情報がありません")
                 )
             };
-            let marker = if open { "▾" } else { "▸" };
             let section_label = section.id.label();
-            let header_text = if open || !section.available {
-                format!("{marker} {section_label} — {state_label}")
+            let header_text = if section.available {
+                section_label.to_owned()
             } else {
-                format!("{marker} {section_label}")
+                format!("{section_label}（利用不可）")
+            };
+            let header_value = if section.available {
+                SharedString::from(section.summary.clone())
+            } else {
+                SharedString::from(state_label.clone())
             };
             let revision = Arc::clone(&section.revision);
             let click_revision = Arc::clone(&revision);
             let action_revision = revision;
             let header = div().id(("inspector-section", index)).role(Role::Button);
             let header = header
-                .aria_label(SharedString::from(format!(
-                    "{section_label} — {state_label}",
-                )))
-                .aria_value(SharedString::from(section.summary.clone()))
+                .aria_label(SharedString::from(section_label))
+                .aria_value(header_value)
                 .aria_expanded(open)
                 .track_focus(&self.inspector_focus[index])
                 .tooltip({
                     let style = xs_text.clone();
                     let width = crate::shell_style::inspector_width(&self.tokens);
+                    let tooltip_text =
+                        format!("{state_label}\n{section_label}の詳細を表示します。");
                     move |_, cx| {
                         crate::help::tooltip(
-                            SharedString::from(format!(
-                                "{section_label}の情報と説明を表示します。"
-                            )),
+                            SharedString::from(tooltip_text.clone()),
                             style.clone(),
                             width,
                             palette,
@@ -337,6 +339,17 @@ impl Shell {
                 .border(header_border_width)
                 .border_color(rgb(header_border_color))
                 .cursor_pointer()
+                .when(!focused, |element| {
+                    element
+                        .hover(move |style| {
+                            crate::shell_style::interaction_hover(
+                                style,
+                                &colors,
+                                colors.button_face,
+                            )
+                        })
+                        .active(|style| style.opacity(0.88))
+                })
                 .flex()
                 .items_center()
                 .gap_2()
@@ -354,6 +367,13 @@ impl Shell {
                         .flex_1()
                         .min_w_0()
                         .child(SharedString::from(header_text)),
+                )
+                .child(
+                    div()
+                        .flex_none()
+                        .text_size(gpui::px(12.))
+                        .text_color(rgb(colors.text))
+                        .child(if open { "▾" } else { "▸" }),
                 )
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.inspector_focus[index].focus(window, cx);

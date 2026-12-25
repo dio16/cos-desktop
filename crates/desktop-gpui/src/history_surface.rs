@@ -104,6 +104,14 @@ impl Shell {
             self.history_list_focus.focus(window, cx);
             return;
         }
+        if !crate::shell_modal_can_open(
+            crate::ShellModal::History,
+            self.brief_open,
+            self.history_open,
+            self.palette_open,
+        ) {
+            return;
+        }
         let task = self
             .rail_selection()
             .ok()

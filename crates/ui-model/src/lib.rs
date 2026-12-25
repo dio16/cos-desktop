@@ -893,6 +893,9 @@ impl DerivationCache {
                 });
                 text.axes = axes.clone();
                 text.axes.connection = text.connection.as_str().into();
+                text.axes.connection_live =
+                    matches!(publication.connection, PublicationConnection::Observing)
+                        && !publication.stale;
                 (text.stop_enabled, text.stop_reason) = stop_availability(publication, task);
             } else {
                 self.task = None;
@@ -1287,6 +1290,7 @@ impl DerivationCache {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct StateAxes {
     pub task_completed: bool,
+    pub connection_live: bool,
     pub task_status: Arc<str>,
     pub inner_phase: Arc<str>,
     pub iteration: Arc<str>,
@@ -1498,6 +1502,8 @@ impl WorkbenchText {
             diagnostics: diagnostics(publication, desktop_version),
             axes: StateAxes {
                 task_completed: false,
+                connection_live: matches!(publication.connection, PublicationConnection::Observing)
+                    && !publication.stale,
                 task_status: unknown.into(),
                 inner_phase: unknown.into(),
                 iteration: unknown.into(),
@@ -1528,6 +1534,7 @@ impl WorkbenchText {
             mode: "情報源なし / データ非公開".into(),
             axes: StateAxes {
                 task_completed: false,
+                connection_live: false,
                 task_status: "利用できません — 許可情報を取得できません".into(),
                 inner_phase: "利用できません — 許可情報を取得できません".into(),
                 iteration: "利用できません — 許可情報を取得できません".into(),
@@ -1622,6 +1629,7 @@ fn state_axes(
         .unwrap_or_else(|| "不明 — 正式な結果の情報を受け取れていません".to_owned());
     StateAxes {
         task_completed: matches!(task.task_status, desktop_protocol::TaskStatus::Completed),
+        connection_live: false,
         task_status: match &task.task_status {
             desktop_protocol::TaskStatus::Assigned => "割り当て済み（ASSIGNED）",
             desktop_protocol::TaskStatus::Active => "実行中（ACTIVE）",
@@ -1989,8 +1997,8 @@ fn source_label(publication: &ObservationPublication) -> String {
 }
 fn mode_label(publication: &ObservationPublication) -> String {
     match publication.source {
-        PublicationSource::Fixture => "テストデータ / 模擬表示".to_owned(),
-        PublicationSource::Runtime => "Runtime / 情報を受信中".to_owned(),
+        PublicationSource::Fixture => "テストデータ".to_owned(),
+        PublicationSource::Runtime => connection_label(publication),
         PublicationSource::Unavailable => "情報源なし / データ非公開".to_owned(),
     }
 }
@@ -4645,6 +4653,43 @@ mod tests {
         // The cache starts unauthorized even though it has text.
         let cache = DisplayCache::from_text(text);
         assert!(!cache.is_authorized(None));
+    }
+
+    #[test]
+    fn mode_label_follows_real_connection_and_never_claims_receiving_while_disconnected() {
+        let disconnected = ObservationPublication {
+            source: PublicationSource::Runtime,
+            connection: PublicationConnection::Disconnected,
+            stale: false,
+            ..ObservationPublication::default()
+        };
+        assert_eq!(super::mode_label(&disconnected), "未接続");
+        assert!(!disconnected.stale);
+
+        let observing = ObservationPublication {
+            source: PublicationSource::Runtime,
+            connection: PublicationConnection::Observing,
+            stale: false,
+            ..ObservationPublication::default()
+        };
+        assert_eq!(super::mode_label(&observing), "情報を受信中");
+
+        let stale = ObservationPublication {
+            stale: true,
+            ..observing.clone()
+        };
+        assert!(super::mode_label(&stale).contains("古い情報の可能性"));
+
+        let fixture = ObservationPublication {
+            source: PublicationSource::Fixture,
+            connection: PublicationConnection::Observing,
+            stale: false,
+            ..ObservationPublication::default()
+        };
+        assert_eq!(super::mode_label(&fixture), "テストデータ");
+
+        let unavailable = ObservationPublication::default();
+        assert_eq!(super::mode_label(&unavailable), "情報源なし / データ非公開");
     }
 
     #[test]

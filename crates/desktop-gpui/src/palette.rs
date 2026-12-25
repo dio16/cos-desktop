@@ -206,6 +206,14 @@ impl Shell {
         if self.palette_open {
             return;
         }
+        if !crate::shell_modal_can_open(
+            crate::ShellModal::Palette,
+            self.brief_open,
+            self.history_open,
+            self.palette_open,
+        ) {
+            return;
+        }
         self.palette_restore_focus = window.focused(cx);
         self.palette_open = true;
         self.palette_query.clear();

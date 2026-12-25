@@ -151,6 +151,72 @@ fn task_status_label(status: &desktop_protocol::TaskStatus) -> &str {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ShellModal {
+    Brief,
+    History,
+    Palette,
+}
+
+pub(crate) fn shell_modal_can_open(
+    target: ShellModal,
+    brief_open: bool,
+    history_open: bool,
+    palette_open: bool,
+) -> bool {
+    match target {
+        ShellModal::Brief => !history_open && !palette_open,
+        ShellModal::History => !brief_open && !palette_open,
+        ShellModal::Palette => !brief_open && !history_open,
+    }
+}
+
+struct TaskStatusPresentation {
+    label: String,
+    glyph: &'static str,
+    animate: bool,
+    completed: bool,
+}
+
+fn task_status_presentation(
+    status: &desktop_protocol::TaskStatus,
+    live: bool,
+    pending: bool,
+) -> TaskStatusPresentation {
+    match status {
+        desktop_protocol::TaskStatus::Assigned => TaskStatusPresentation {
+            label: "待機中".to_owned(),
+            glyph: icons::TASK,
+            animate: false,
+            completed: false,
+        },
+        desktop_protocol::TaskStatus::Active => TaskStatusPresentation {
+            label: "実行中".to_owned(),
+            glyph: icons::REPEAT,
+            animate: live && !pending,
+            completed: false,
+        },
+        desktop_protocol::TaskStatus::Completed => TaskStatusPresentation {
+            label: "完了".to_owned(),
+            glyph: icons::COMPLETE,
+            animate: false,
+            completed: true,
+        },
+        desktop_protocol::TaskStatus::Cancelled => TaskStatusPresentation {
+            label: "中止".to_owned(),
+            glyph: icons::CANCEL,
+            animate: false,
+            completed: false,
+        },
+        desktop_protocol::TaskStatus::Unknown(raw) => TaskStatusPresentation {
+            label: raw.clone(),
+            glyph: icons::TASK,
+            animate: false,
+            completed: false,
+        },
+    }
+}
+
 /// Which row Home (`First`) or End (`Last`) selects, or `None` when there is nothing
 /// to select. Pure so the edge arithmetic is testable without a window.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -4222,6 +4288,7 @@ impl Render for Shell {
         // overlay reads only this owned snapshot.
         let palette_facts = self.palette_facts(authorized_text, text);
         let title = SharedString::from(text.title.clone());
+        let rail_live_for_rows = text.axes.connection_live;
         let graph = text.graph.clone();
         let mut flow_rows = None;
         if surface == Surface::Flow {
@@ -4564,11 +4631,111 @@ impl Render for Shell {
                 )
         };
         // LIMITED-CONTRAST-END axis-cell
-        let task_status = axis_cell(
-            "state-axis-task-status",
-            "タスク全体",
-            &text.axes.task_status,
-        );
+        let header_task = self.rail_state.selected().or(text.task.as_ref());
+        let selected_rail_row = header_task.and_then(|target| {
+            self.rail_state
+                .collection()
+                .and_then(|collection| collection.rows.iter().find(|row| &row.identity == target))
+        });
+        let visible_title = selected_rail_row
+            .map(|row| SharedString::new(Arc::clone(&row.title)))
+            .unwrap_or_else(|| title.clone());
+        let header_presentation = selected_rail_row
+            .map(|row| {
+                task_status_presentation(
+                    &row.task_status,
+                    text.axes.connection_live,
+                    self.rail_selection_pending,
+                )
+            })
+            .or_else(|| {
+                text.axes.task_completed.then(|| {
+                    task_status_presentation(&desktop_protocol::TaskStatus::Completed, false, false)
+                })
+            });
+        let (
+            header_label,
+            header_glyph,
+            header_animate,
+            header_color,
+            header_value,
+            header_tooltip,
+        ): (
+            SharedString,
+            &'static str,
+            bool,
+            u32,
+            SharedString,
+            SharedString,
+        ) = if self.rail_selection_pending {
+            (
+                SharedString::from("更新中"),
+                icons::TASK,
+                false,
+                colors.text,
+                SharedString::from("選択したタスクを更新中"),
+                SharedString::from("選択したタスクを表示更新しています"),
+            )
+        } else if let Some(presentation) = &header_presentation {
+            let color = if presentation.completed {
+                contrast::readable_text(
+                    &colors,
+                    contrast::role_color(scheme, 0x65dca1, colors.text),
+                    colors.button_face,
+                )
+            } else {
+                colors.text
+            };
+            let detail = selected_rail_row.map_or_else(
+                || presentation.label.clone(),
+                |row| {
+                    format!(
+                        "{}\n処理段階 {}\n状態表記 {}",
+                        presentation.label, row.inner_phase, text.axes.task_status
+                    )
+                },
+            );
+            (
+                SharedString::from(presentation.label.clone()),
+                presentation.glyph,
+                presentation.animate,
+                color,
+                SharedString::from(presentation.label.clone()),
+                SharedString::from(detail),
+            )
+        } else {
+            (
+                SharedString::from(text.axes.task_status.as_ref()),
+                icons::TASK,
+                false,
+                colors.text,
+                text.axes.task_status.clone().into(),
+                text.axes.task_status.clone().into(),
+            )
+        };
+        let task_status = div()
+            .id("state-axis-task-status")
+            .role(Role::Label)
+            .aria_label(SharedString::from(format!("タスク全体: {}", header_label.as_ref())))
+            .aria_value(header_value)
+            .aria_description("実行基盤から通知されたタスクの状態です。最新の実行情報を受信中の実行中だけアイコンが動き、切断や古い情報のときは動きを止めます。")
+            .tooltip({
+                let style = xs_text.clone();
+                move |_, cx| {
+                    help::tooltip(header_tooltip.clone(), style.clone(), inspector_width, palette, cx)
+                }
+            })
+            .flex_none()
+            .flex()
+            .items_center()
+            .gap_2()
+            .child(icons::animated_symbol(
+                "header-task-status-motion",
+                header_glyph,
+                header_animate,
+                header_color,
+            ))
+            .child(header_label);
         let axis_row_one = div()
             .flex()
             .flex_col()
@@ -5880,6 +6047,7 @@ impl Render for Shell {
         self.rail_frame = self.rail_frame.saturating_add(1);
         let rail_frame = self.rail_frame;
         let rail_focused = self.rail_focus.is_focused(window);
+        let rail_pending_for_rows = self.rail_selection_pending;
         let rail_active_for_gate = self.rail_active.clone();
         let shell_entity = cx.entity();
         let rail_trace_lines = self.rail_trace_lines.clone();
@@ -5933,9 +6101,36 @@ impl Render for Shell {
                         ),
                         |element| element.aria_active_descendant(),
                     )
-                    .child(div().flex().items_center().gap_2()
-                        .child(icons::symbol(icons::TASK))
-                        .child(div().flex_1().min_w_0().child(SharedString::new(Arc::clone(&row.title)))))
+                    .child(div().flex().items_center().gap_2().w_full()
+                        .child(div().flex_1().min_w_0()
+                            .child(SharedString::new(Arc::clone(&row.title))))
+                        .children(
+                            [
+                                selected.then_some((
+                                    "選択中",
+                                    format!("task-row-marker-selected-{}", task.as_str()),
+                                    icons::VIEW,
+                                )),
+                                (active && rail_focused).then_some((
+                                    "キーボード操作対象",
+                                    format!("task-row-marker-active-{}", task.as_str()),
+                                    icons::KEYBOARD,
+                                )),
+                            ]
+                            .into_iter()
+                            .flatten()
+                            .map(|(text, id, glyph)| {
+                                xs_text
+                                    .clone()
+                                    .apply(div())
+                                    .id(id)
+                                    .role(Role::Label)
+                                    .aria_label(text)
+                                    .aria_value(text)
+                                    .text_color(rgb(colors.text))
+                                    .child(icons::symbol(glyph))
+                            })
+                        ))
                     .children(
                         state_text::rail_row_state_texts(
                             task.as_str(),
@@ -5949,7 +6144,42 @@ impl Render for Shell {
                         .filter(|(axis, _)| diagnostics_open || *axis == 0 || *axis > 2)
                         .map(|(axis, text)| {
                             let (name, value, description) = state_text::accessibility_attributes(&text);
+                            let compact = (axis == 0).then(|| {
+                                task_status_presentation(
+                                    &row.task_status,
+                                    rail_live_for_rows,
+                                    rail_pending_for_rows,
+                                )
+                            });
+                            let value = compact.as_ref().map_or(value, |item| item.label.clone());
                             let shown = SharedString::from(value.clone());
+                            let icon_color = if compact.as_ref().is_some_and(|item| item.completed) {
+                                contrast::readable_text(
+                                    &colors,
+                                    contrast::role_color(scheme, 0x65dca1, colors.text),
+                                    colors.button_face,
+                                )
+                            } else {
+                                colors.text
+                            };
+                            let status_icon = compact.map_or_else(
+                                || {
+                                    icons::symbol(match axis {
+                                        1 => icons::FLOW,
+                                        2 => icons::REPEAT,
+                                        _ => "\u{e7ba}",
+                                    })
+                                    .into_any_element()
+                                },
+                                |item| {
+                                    icons::animated_symbol(
+                                        ("rail-status-motion", row_index),
+                                        item.glyph,
+                                        item.animate,
+                                        icon_color,
+                                    )
+                                },
+                            );
                             div()
                                 .id(text.id)
                                 .role(Role::Label)
@@ -5959,48 +6189,11 @@ impl Render for Shell {
                                 .aria_value(SharedString::from(value))
                                 .aria_description(SharedString::from(description))
                                 .flex().items_center().gap_2()
-                                .child(icons::symbol(match axis {
-                                    0 if matches!(row.task_status, desktop_protocol::TaskStatus::Completed) => icons::COMPLETE,
-                                    0 => icons::TASK,
-                                    1 => icons::FLOW,
-                                    2 => icons::REPEAT,
-                                    _ => "\u{e7ba}",
-                                }))
-                                .child(if axis == 0 && matches!(row.task_status, desktop_protocol::TaskStatus::Completed) {
-                                    SharedString::from("完了")
-                                } else { shown })
+                                .child(status_icon)
+                                .child(shown)
                         })
                         .collect::<Vec<_>>(),
                     )
-                    .child(div().flex().items_center().gap_2().children(
-                        [
-                            selected.then_some((
-                                "選択中",
-                                format!("task-row-marker-selected-{}", task.as_str()),
-                            )),
-                            active.then_some((
-                                "キーボード操作対象",
-                                format!("task-row-marker-active-{}", task.as_str()),
-                            )),
-                        ]
-                        .into_iter()
-                        .flatten()
-                        .map(|(text, id)| {
-                            xs_text
-                                .clone()
-                                .apply(div())
-                                .id(id)
-                                .role(Role::Label)
-                                .aria_label(text)
-                                .aria_value(text)
-                                .text_color(rgb(if selected {
-                                    contrast::role_color(scheme, 0xe6e8eb, colors.selection_text)
-                                } else {
-                                    colors.text
-                                }))
-                                .child(icons::symbol(if text == "選択中" { icons::SELECTED } else { icons::KEYBOARD }))
-                        }),
-                    ))
                     .w_full()
                     .flex()
                     .flex_col()
@@ -6236,13 +6429,7 @@ impl Render for Shell {
                             .items_center()
                             .gap_3()
                             .child(div().flex_none().child("COS"))
-                            .child(
-                                div()
-                                    .flex()
-                                    .flex_none()
-                                    .font_weight(gpui::FontWeight::BOLD)
-                                    .child(task_status),
-                            )
+                            .child(task_status)
                             .child(
                                 div()
                                     .id("context-title")
@@ -6255,7 +6442,19 @@ impl Render for Shell {
                                     .aria_value(if self.rail_selection_pending {
                                         SharedString::from("選択したタスクを更新中…")
                                     } else {
-                                        title.clone()
+                                        visible_title.clone()
+                                    })
+                                    .tooltip({
+                                        let style = xs_text.clone();
+                                        move |_, cx| {
+                                            help::tooltip(
+                                                title.clone(),
+                                                style.clone(),
+                                                inspector_width,
+                                                palette,
+                                                cx,
+                                            )
+                                        }
                                     })
                                     .flex_1()
                                     .min_w_0()
@@ -6263,7 +6462,7 @@ impl Render for Shell {
                                     .child(if self.rail_selection_pending {
                                         "選択したタスクを更新中…".into()
                                     } else {
-                                        title.clone()
+                                        visible_title.clone()
                                     }),
                             )
                             .child(
@@ -6272,6 +6471,19 @@ impl Render for Shell {
                                     .role(Role::Label)
                                     .aria_label(SharedString::from(mode.clone()))
                                     .aria_value(SharedString::from(mode.clone()))
+                                    .tooltip({
+                                        let style = xs_text.clone();
+                                        let tip = format!("接続状態: {mode}\n切断はタスクの失敗ではありません。");
+                                        move |_, cx| {
+                                            help::tooltip(
+                                                SharedString::from(tip.clone()),
+                                                style.clone(),
+                                                inspector_width,
+                                                palette,
+                                                cx,
+                                            )
+                                        }
+                                    })
                                     .flex_none()
                                     .child(mode),
                             )
@@ -6953,6 +7165,24 @@ impl Render for Shell {
                             }))
                             .child(if compare_unavailable { SharedString::from(format!("比較　{}/2", artifacts.len())) } else { item.label().into() })
                             .when(!compare_unavailable, |element| {
+                                let button_surface = if surface == item {
+                                    contrast::role_color(scheme, 0x3c5268, colors.selection)
+                                } else {
+                                    contrast::role_color(scheme, 0x24272c, colors.button_face)
+                                };
+                                let element = if !focused {
+                                    element
+                                        .hover(move |style| {
+                                            shell_style::interaction_hover(
+                                                style,
+                                                &colors,
+                                                button_surface,
+                                            )
+                                        })
+                                        .active(|style| style.opacity(0.88))
+                                } else {
+                                    element
+                                };
                                 element
                                     .on_click(cx.listener(move |this, _, window, cx| {
                                         this.surface_focus[index].focus(window, cx);
@@ -7361,6 +7591,63 @@ fn flow_diagram_region(
             .children(blocks)
             .into_any_element(),
     )
+}
+
+#[cfg(test)]
+mod state_motion_tests {
+    use super::{ShellModal, shell_modal_can_open, task_status_presentation};
+    use desktop_protocol::TaskStatus;
+
+    #[test]
+    fn active_motion_requires_live_connection_and_stays_japanese() {
+        let active = task_status_presentation(&TaskStatus::Active, true, false);
+        assert_eq!(active.label, "実行中");
+        assert!(active.animate);
+        assert!(!active.completed);
+
+        for (live, pending) in [(false, false), (true, true), (false, true)] {
+            let held = task_status_presentation(&TaskStatus::Active, live, pending);
+            assert_eq!(held.label, "実行中");
+            assert!(
+                !held.animate,
+                "stale or pending state must hold the icon still"
+            );
+        }
+
+        let queued = task_status_presentation(&TaskStatus::Assigned, true, false);
+        assert_eq!(queued.label, "待機中");
+        assert!(!queued.animate);
+        let done = task_status_presentation(&TaskStatus::Completed, true, false);
+        assert_eq!(done.label, "完了");
+        assert!(done.completed && !done.animate);
+        let cancelled = task_status_presentation(&TaskStatus::Cancelled, true, false);
+        assert_eq!(cancelled.label, "中止");
+        assert!(!cancelled.animate);
+        let unknown = task_status_presentation(&TaskStatus::Unknown("CUSTOM".into()), true, false);
+        assert_eq!(unknown.label, "CUSTOM");
+        assert!(!unknown.animate);
+    }
+
+    #[test]
+    fn modal_openers_never_stack_two_dialogs() {
+        for flags in 0u8..8 {
+            let brief = flags & 1 != 0;
+            let history = flags & 2 != 0;
+            let palette = flags & 4 != 0;
+            for target in [ShellModal::Brief, ShellModal::History, ShellModal::Palette] {
+                let other_open = match target {
+                    ShellModal::Brief => history || palette,
+                    ShellModal::History => brief || palette,
+                    ShellModal::Palette => brief || history,
+                };
+                assert_eq!(
+                    shell_modal_can_open(target, brief, history, palette),
+                    !other_open,
+                    "target={target:?} flags=({brief},{history},{palette})"
+                );
+            }
+        }
+    }
 }
 
 #[cfg(test)]
