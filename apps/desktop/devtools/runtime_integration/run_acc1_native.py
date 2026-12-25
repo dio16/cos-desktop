@@ -1062,12 +1062,12 @@ class Ctx:
             step.update(verdict="FAIL", error="Brief surface did not open through its UIA button")
             self.record["steps"]["brief"] = step
             return step
-        click_goal = ui.click("目的")
-        type_goal = ui.type_text("目的", goal)
-        read_goal = ui.valueread("目的")
-        click_direction = ui.click("方向性")
-        type_direction = ui.type_text("方向性", direction)
-        read_direction = ui.valueread("方向性")
+        click_goal = ui.click("目的・テーマ")
+        type_goal = ui.type_text("目的・テーマ", goal)
+        read_goal = ui.valueread("目的・テーマ")
+        click_direction = ui.click("方向性・詳細内容")
+        type_direction = ui.type_text("方向性・詳細内容", direction)
+        read_direction = ui.valueread("方向性・詳細内容")
         step["field_entry"] = {
             "click_goal": click_goal, "type_goal": type_goal, "read_goal": read_goal,
             "click_direction": click_direction, "type_direction": type_direction,
