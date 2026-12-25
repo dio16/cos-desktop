@@ -780,6 +780,7 @@ Second owner walkthrough (`7765a918`, same §65 order): (1) status unclear; (2) 
 
 - Verify the icon-first shell in the native window: distinguish fit, zoom and fullscreen, navigate by keyboard, check Japanese control names, unavailable actions and formal selection. Keep the complete DPI and rendering gate separate.
 - Owner check on `375fdab`: status/Stop, selection, Flow and density all still unclear. Keyboard Tab reached Evaluation then Evidence; Enter opened and Space closed the section with focus retained. Check the revised hierarchy separately.
+- Owner check on `f42617ab`: formal adoption and improvement were understood; comparison steps, Stop availability, technical graph data and text density need revision. Check default and diagnostic Flow, including focus restoration.
 - **Hard prereqs:** MP-TYP2.
 - **Priority:** P2 · **Status:** DESIGN_GATE_REQUIRED (depends on MP-TYP2 and on DD-04b typography adoption) · **Owner:** `desktop-gpui`
 - **Consumers:** MP-ACC2.

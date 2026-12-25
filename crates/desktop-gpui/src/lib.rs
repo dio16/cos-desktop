@@ -1878,7 +1878,11 @@ impl Shell {
             // Closing removes the focused support action: move only that focus to the
             // existing shell focus. The always-present toggle keeps its own focus.
             if closing
-                && (self.support_focus.is_focused(window) || self.export_focus.is_focused(window))
+                && (self.support_focus.is_focused(window)
+                    || self.export_focus.is_focused(window)
+                    || self.flow_input_focus.is_focused(window)
+                    || self.flow_node_focus.is_focused(window)
+                    || self.flow_edge_focus.is_focused(window))
             {
                 self.focus.focus(window, cx);
             }
@@ -4132,6 +4136,12 @@ impl Render for Shell {
                         })
                     }
                 });
+        let show_stop_receipt = command_view.is_some()
+            || self.stop_intent.active.is_some()
+            || receipt_availability.enabled
+            || manual_intervention_required
+            || receipt_note.is_some()
+            || retention_warning.is_some();
         let (stop_label, stop_detail): (SharedString, SharedString) = if let Some(display) =
             command_view
         {
@@ -5060,11 +5070,7 @@ impl Render for Shell {
             .py_2()
             .border(stop_border_width)
             .border_color(rgb(stop_border_color))
-            .bg(rgb(if stop_enabled {
-                colors.danger_face
-            } else {
-                colors.disabled_face
-            }))
+            .bg(rgb(stop_background))
             .text_color(rgb(if stop_enabled {
                 colors.danger_text
             } else {
@@ -5072,9 +5078,9 @@ impl Render for Shell {
                 shell_style::stop_control_visual(false, &colors).text
             }))
             .child(if stop_enabled && retryable_admission {
-                "新しい停止要求を送る".to_string()
+                "新しい停止要求を送る".to_owned()
             } else if stop_enabled {
-                "タスクを停止".to_string()
+                "停止".to_owned()
             } else {
                 shell_style::dock_row_text(
                     "タスクを停止",
@@ -5758,6 +5764,7 @@ impl Render for Shell {
                         )
                         .into_iter()
                         .enumerate()
+                        .filter(|(axis, _)| diagnostics_open || *axis == 0 || *axis > 2)
                         .map(|(axis, text)| {
                             let (name, value, description) = state_text::accessibility_attributes(&text);
                             let shown = SharedString::from(value.clone());
@@ -5835,7 +5842,7 @@ impl Render for Shell {
                     } else {
                         colors.text
                     }))
-                    .child(div().truncate().child(SharedString::new(Arc::clone(&row.display_id))))
+                    .when(diagnostics_open, |item| item.child(div().truncate().child(SharedString::new(Arc::clone(&row.display_id)))))
                     .children(
                         [
                             row.attention.stale_connection.then_some("接続情報が古い状態です"),
@@ -6336,7 +6343,7 @@ impl Render for Shell {
                                 colors.text,
                                 contrast::role_color(scheme, 0x202328, colors.raised_face),
                             )))
-                            .child(div().flex_none().child("候補の詳細"))
+                            .when(surface != Surface::Artifact, |panel| panel.child("候補の詳細"))
                             .child(
                                 div()
                                     .id("inspector-scroll")
@@ -6402,8 +6409,7 @@ impl Render for Shell {
                                                         "診断"
                                                     })),
                                             )
-                                            .child(axis_row_one)
-                                            .child(axis_row_two)
+                                            .when(diagnostics_open, |panel| panel.child(axis_row_one).child(axis_row_two))
                                             .child(if diagnostics_open {
                                                 div()
                                                     .flex()
@@ -6705,7 +6711,7 @@ impl Render for Shell {
                         let compare_unavailable = item == Surface::Compare
                             && dock::compare_unavailable_reason(artifacts.len()).is_some();
                         let label = if compare_unavailable {
-                            format!("比較には候補が2つ必要です（現在{}件）", artifacts.len())
+                            format!("比較不可（{}/2件）", artifacts.len())
                         } else {
                             format!("{}  Ctrl+{}", item.label(), index + 1)
                         };
