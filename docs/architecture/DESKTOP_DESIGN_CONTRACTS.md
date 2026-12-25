@@ -820,6 +820,7 @@ Local/generated and fixture feasibility may proceed without Runtime. Production 
 - **Icon-first shell:** consistent symbols for navigation, viewer tools, state axes, inspector and improvement stages; preserve accessible Japanese names and keyboard actions, show viewer tool hints on hover, and retain visible denial and formal-selection text. A native spot check does not close the TYP2 matrix.
 - Keep task status and Stop in the header, secondary state axes in the scrollable inspector, and the selection legend alongside the candidate dock. The explanatory loop never indicates actual execution or invents graph edges.
 - Flow shows the explanatory loop by default. Reveal the received graph, search and revisions through Diagnostics (Ctrl+D); restore focus when hiding a focused graph control. Never hide outstanding stop or reconciliation notices.
+- Completion icon requires an explicit Completed task status, not an outcome, label match or phase. Idle disabled Stop uses a prohibition glyph with accessible reason. Compare slots distinguish empty, selected and unavailable references independently of viewed.
 - **Acceptance:** *detects: polish that degrades legibility or adds idle GPU work, shadow cost outside popup budget.*
 
 ## DC-MP-REL1

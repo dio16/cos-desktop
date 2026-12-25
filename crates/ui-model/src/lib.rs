@@ -1286,6 +1286,7 @@ impl DerivationCache {
 /// projection is a negative terminal result.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct StateAxes {
+    pub task_completed: bool,
     pub task_status: Arc<str>,
     pub inner_phase: Arc<str>,
     pub iteration: Arc<str>,
@@ -1496,6 +1497,7 @@ impl WorkbenchText {
             publication_version: publication.publication_version,
             diagnostics: diagnostics(publication, desktop_version),
             axes: StateAxes {
+                task_completed: false,
                 task_status: unknown.into(),
                 inner_phase: unknown.into(),
                 iteration: unknown.into(),
@@ -1525,6 +1527,7 @@ impl WorkbenchText {
             source: "検証済みの情報源がありません".into(),
             mode: "情報源なし / データ非公開".into(),
             axes: StateAxes {
+                task_completed: false,
                 task_status: "利用できません — 許可情報を取得できません".into(),
                 inner_phase: "利用できません — 許可情報を取得できません".into(),
                 iteration: "利用できません — 許可情報を取得できません".into(),
@@ -1618,6 +1621,7 @@ fn state_axes(
         })
         .unwrap_or_else(|| "不明 — 正式な結果の情報を受け取れていません".to_owned());
     StateAxes {
+        task_completed: matches!(task.task_status, desktop_protocol::TaskStatus::Completed),
         task_status: match &task.task_status {
             desktop_protocol::TaskStatus::Assigned => "割り当て済み（ASSIGNED）",
             desktop_protocol::TaskStatus::Active => "実行中（ACTIVE）",

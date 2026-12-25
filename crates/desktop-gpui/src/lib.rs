@@ -5045,9 +5045,9 @@ impl Render for Shell {
             .id("stop-request")
             .role(Role::Button)
             .aria_label(if stop_enabled && retryable_admission {
-                "受付前の容量制限による拒否後に、新しい停止要求を送る"
+                SharedString::from("受付前の容量制限による拒否後に、新しい停止要求を送る")
             } else if stop_enabled {
-                "タスクを停止"
+                SharedString::from("タスクを停止")
             } else {
                 "タスクを停止（現在は操作できません）"
             })
@@ -5778,12 +5778,15 @@ impl Render for Shell {
                                 .aria_description(SharedString::from(description))
                                 .flex().items_center().gap_2()
                                 .child(icons::symbol(match axis {
+                                    0 if matches!(row.task_status, desktop_protocol::TaskStatus::Completed) => icons::COMPLETE,
                                     0 => icons::TASK,
                                     1 => icons::FLOW,
                                     2 => icons::REPEAT,
                                     _ => "\u{e7ba}",
                                 }))
-                                .child(shown)
+                                .child(if axis == 0 && matches!(row.task_status, desktop_protocol::TaskStatus::Completed) {
+                                    SharedString::from("完了")
+                                } else { shown })
                         })
                         .collect::<Vec<_>>(),
                     )
@@ -6077,7 +6080,8 @@ impl Render for Shell {
                                     .aria_value(SharedString::from(mode.clone()))
                                     .flex_none()
                                     .child(mode),
-                            ),
+                            )
+                            .children(inline_stop),
                     )
                     .child(
                         div()
@@ -6654,7 +6658,7 @@ impl Render for Shell {
                             .child(icons::caption(icons::VIEW, "閲覧中"))
                             .child(icons::caption(icons::COMPARE, "比較対象"))
                             .child(icons::caption(icons::RESULT, "正式採用"))
-                            .child("見るだけでは採用は変わりません"),
+                            .children(slots),
                     )
                     .child(
                         div()
@@ -6769,7 +6773,7 @@ impl Render for Shell {
                                 Surface::Compare => icons::COMPARE,
                                 Surface::Flow => icons::FLOW,
                             }))
-                            .child(if compare_unavailable { SharedString::from(label) } else { item.label().into() })
+                            .child(if compare_unavailable { SharedString::from(format!("比較　{}/2", artifacts.len())) } else { item.label().into() })
                             .when(!compare_unavailable, |element| {
                                 element
                                     .on_click(cx.listener(move |this, _, window, cx| {
