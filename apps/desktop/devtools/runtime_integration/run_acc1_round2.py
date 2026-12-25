@@ -729,7 +729,7 @@ def scenario_runtime_restart(args: argparse.Namespace) -> dict:
         while time.monotonic() < auto_deadline:
             dump = ui.dump()
             text = "\n".join(dump.get("names") or [])
-            if goal in text and "タスクの状態" in text:
+            if goal in text and ("タスクの状態" in text or "現在のタスクと状態" in text):
                 recovered = True
                 break
             time.sleep(2.0)
@@ -751,7 +751,7 @@ def scenario_runtime_restart(args: argparse.Namespace) -> dict:
             while time.monotonic() < deadline:
                 dump = ui.dump()
                 text = "\n".join(dump.get("names") or [])
-                if goal in text and "タスクの状態" in text:
+                if goal in text and ("タスクの状態" in text or "現在のタスクと状態" in text):
                     recovered = True
                     break
                 time.sleep(2.0)
@@ -806,7 +806,8 @@ def scenario_runtime_restart(args: argparse.Namespace) -> dict:
             terminal_dump = ui.dump()
             terminal_names = "\n".join(terminal_dump.get("names") or [])
             if (f"{task_ref} — {goal}" in terminal_names
-                    and "タスクの状態: 完了（COMPLETED）" in terminal_names):
+                    and ("タスクの状態: 完了（COMPLETED）" in terminal_names
+                         or ("現在のタスクと状態" in terminal_names and "正式状態: 完了（COMPLETED）" in terminal_names))):
                 terminal_ui = True
                 break
             if not base.pid_alive(ui.pid):
@@ -941,7 +942,7 @@ def scenario_restart_followup(args: argparse.Namespace) -> dict:
             "uia": native.uia_snapshot(ui, "followup-connected"),
             "excerpt": "\n".join(
                 line for line in text.splitlines()
-                if task_ref in line or (goal and goal in line) or "タスクの状態" in line)[:2000],
+                if task_ref in line or (goal and goal in line) or "タスクの状態" in line or "現在のタスクと状態" in line)[:2000],
         }
         if visible:
             record["steps"]["task_selected"] = ctx.select_task(

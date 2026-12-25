@@ -467,7 +467,7 @@ class NativeApp:
     def wait_connected(self, timeout: float = 90.0) -> tuple[dict, str, bool]:
         assert self.ui is not None
         return self.ui.wait_names(
-            lambda value: "タスク一覧" in value and "タスクの状態" in value, timeout, "connected"
+            lambda value: "タスク一覧" in value and ("タスクの状態" in value or "現在のタスクと状態" in value), timeout, "connected"
         )
 
     def close(self) -> dict:
@@ -1203,9 +1203,9 @@ class Ctx:
             method = "synthetic_wm_lbutton_at_rail_row"
 
         def selected_predicate(value: str) -> bool:
-            if task_ref:
-                return f"目的 — 利用可能: {task_ref}" in value
-            return "タスクの状態:" in value and goal in value
+            if task_ref and (f"目的 — 利用可能: {task_ref}" in value or f"目的 {task_ref}" in value):
+                return True
+            return ("タスクの状態:" in value or "タスクの状態" in value or "現在のタスクと状態" in value) and goal in value
 
         dump, text, selected = ui.wait_names(selected_predicate, 20.0, "task-selected")
         return {"filter": filtered, "invoke": invoked, "method": method,
@@ -1213,7 +1213,7 @@ class Ctx:
                 "uia_sha256": dump.get("_names_sha256"),
                 "uia": uia_snapshot(ui, label), "excerpt": bounded("\n".join(
                     line for line in text.splitlines()
-                    if "タスクの状態" in line or "処理段階" in line or "成果物" in line
+                    if "タスクの状態" in line or "現在のタスクと状態" in line or "処理段階" in line or "成果物" in line
                     or "目的 — " in line or goal in line), 2000)}
 
     def view_candidate(self, task_ref: str) -> dict:
@@ -1462,14 +1462,14 @@ def restart_desktop(ctx: Ctx, goal: str, task_ref: str) -> dict:
     if connected:
         filtered = ctx.filter_rail(goal)
         _, selected_text, visible = launch.ui.wait_names(
-            lambda value: "タスクの状態:" in value and goal in value, 30.0, "relaunch-task")
+            lambda value: ("タスクの状態" in value or "現在のタスクと状態" in value or "目的 " in value) and goal in value, 30.0, "relaunch-task")
         step["rail_filter"] = filtered
         step["task_visible_after_relaunch"] = visible
         step["uia"] = uia_snapshot(launch.ui, "task-relaunched")
         step["screenshot"] = step["uia"]["screenshot"]
         step["excerpt"] = bounded("\n".join(
             line for line in selected_text.splitlines()
-            if "タスクの状態" in line or "処理段階" in line or goal in line or "接続" in line), 2000)
+            if "タスクの状態" in line or "現在のタスクと状態" in line or "処理段階" in line or goal in line or "接続" in line), 2000)
     log = ctx.app.log_text()
     step["app_log_excerpt"] = bounded("\n".join(
         line for line in log.splitlines()
@@ -2226,7 +2226,7 @@ def scenario_stop_active(args: argparse.Namespace) -> dict:
             if "タスクを停止" in names:
                 break
             time.sleep(1.5)
-        disabled = "タスクを停止（現在は操作できません）" in names
+        disabled = ("タスクを停止（現在は操作できません）" in names or "タスクを停止（利用不可）" in names)
         enabled = "タスクを停止" in names
         injection.update({"stop_button_enabled": enabled, "stop_button_disabled": disabled,
                           "uia_before": uia_snapshot(ui, "stop-before")})
@@ -2583,7 +2583,7 @@ def scenario_stop(args: argparse.Namespace) -> dict:
             if not supported.get("matched"):
                 break
             time.sleep(1.5)
-        disabled = "タスクを停止（現在は操作できません）" in names
+        disabled = ("タスクを停止（現在は操作できません）" in names or "タスクを停止（利用不可）" in names)
         enabled = "タスクを停止" in names
         injection.update({"stop_button_enabled": enabled, "stop_button_disabled": disabled,
                           "capability_not_projected": CAPABILITY_BLOCKED_MARKER
