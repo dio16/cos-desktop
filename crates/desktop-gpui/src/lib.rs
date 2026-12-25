@@ -134,10 +134,10 @@ actions!(
 const DOCK_GROUP_GUTTER_PX: f32 = 56.0;
 
 /// Prototype Flow diagram geometry: one card per projected node, layered by depth.
-const FLOW_CARD_W: f32 = 136.0;
-const FLOW_CARD_H: f32 = 34.0;
-const FLOW_LANE_GAP: f32 = 16.0;
-const FLOW_DEPTH_GAP: f32 = 14.0;
+const FLOW_CARD_W: f32 = 184.0;
+const FLOW_CARD_H: f32 = 56.0;
+const FLOW_LANE_GAP: f32 = 28.0;
+const FLOW_DEPTH_GAP: f32 = 28.0;
 const FLOW_EDGE_PX: f32 = 2.0;
 
 fn task_status_label(status: &desktop_protocol::TaskStatus) -> &str {
@@ -5085,56 +5085,84 @@ impl Render for Shell {
             .flex()
             .flex_col()
             .gap_3()
-            .child(icons::caption(
-                icons::REPEAT,
-                "改善の仕組み（実行履歴ではありません）",
-            ))
-            .child(
-                div().flex().items_center().gap_2().children(
-                    [
-                        (icons::GOAL, "目的", "何を作るか"),
-                        (icons::IMAGE, "生成", "候補を作る"),
-                        (icons::EVALUATE, "評価", "目的と照合"),
-                        (icons::RESULT, "結果", "採用を確認"),
-                    ]
-                    .into_iter()
-                    .enumerate()
-                    .map(|(index, (glyph, title, hint))| {
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .flex()
-                            .items_center()
-                            .gap_2()
-                            .when(index > 0, |row| row.child("→"))
-                            .child(
+            .when(!diagnostics_open, |panel| {
+                panel
+                    .child(icons::caption(
+                        icons::REPEAT,
+                        "改善の仕組み（実行履歴ではありません）",
+                    ))
+                    .child(
+                        div().flex().items_center().gap_2().children(
+                            [
+                                (icons::GOAL, "目的", "何を作るか"),
+                                (icons::IMAGE, "生成", "候補を作る"),
+                                (icons::EVALUATE, "評価", "目的と照合"),
+                                (icons::RESULT, "結果", "採用を確認"),
+                            ]
+                            .into_iter()
+                            .enumerate()
+                            .map(|(index, (glyph, title, hint))| {
                                 div()
                                     .flex_1()
                                     .min_w_0()
                                     .flex()
-                                    .flex_col()
                                     .items_center()
-                                    .gap_1()
-                                    .border_1()
-                                    .border_color(rgb(colors.border))
-                                    .py_2()
-                                    .child(icons::symbol(glyph))
-                                    .child(title)
-                                    .child(xs_text.clone().apply(div()).child(hint)),
-                            )
-                    }),
-                ),
-            )
-            .child(
-                div()
-                    .flex()
-                    .justify_center()
-                    .items_center()
-                    .gap_2()
-                    .child(icons::caption(icons::REFINE, "評価が不十分なら条件を改善"))
-                    .child("→")
-                    .child(icons::caption(icons::REPEAT, "もう一度生成")),
-            )
+                                    .gap_2()
+                                    .when(index > 0, |row| row.child("→"))
+                                    .child(
+                                        div()
+                                            .flex_1()
+                                            .min_w_0()
+                                            .flex()
+                                            .flex_col()
+                                            .items_center()
+                                            .gap_1()
+                                            .border_1()
+                                            .border_color(rgb(colors.border))
+                                            .py_2()
+                                            .child(icons::symbol(glyph))
+                                            .child(title)
+                                            .child(xs_text.clone().apply(div()).child(hint)),
+                                    )
+                            }),
+                        ),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .justify_center()
+                            .items_center()
+                            .gap_2()
+                            .child(icons::caption(icons::REFINE, "評価が不十分なら条件を改善"))
+                            .child("→")
+                            .child(icons::caption(icons::REPEAT, "もう一度生成")),
+                    )
+            })
+            .when(diagnostics_open, |panel| {
+                panel.child(
+                    div()
+                        .id("flow-explanatory-strip")
+                        .role(Role::Group)
+                        .aria_label("改善の仕組み（実行履歴ではありません）")
+                        .flex()
+                        .items_center()
+                        .gap_2()
+                        .flex_wrap()
+                        .child(icons::caption(icons::GOAL, "目的"))
+                        .child("→")
+                        .child(icons::caption(icons::IMAGE, "生成"))
+                        .child("→")
+                        .child(icons::caption(icons::EVALUATE, "評価"))
+                        .child("→")
+                        .child(icons::caption(icons::RESULT, "結果"))
+                        .child(
+                            xs_text
+                                .clone()
+                                .apply(div())
+                                .child("（不十分なら改善して再生成）"),
+                        ),
+                )
+            })
             .when(!diagnostics_open, |panel| {
                 panel.child("処理の詳細は「診断」で表示できます（Ctrl+D）")
             })
@@ -5203,7 +5231,7 @@ impl Render for Shell {
                                 .id("flow-revisions")
                                 .role(Role::Group)
                                 .aria_label("グラフ改訂の一覧")
-                                .max_h(px(88.))
+                                .max_h(px(64.))
                                 .overflow_y_scroll()
                                 .flex()
                                 .flex_col()
@@ -5213,131 +5241,141 @@ impl Render for Shell {
                     })
                     .child(
                         div()
+                            .id("flow-diagnostic-body")
                             .flex_1()
                             .min_h_0()
                             .flex()
-                            .gap_4()
+                            .flex_col()
+                            .gap_2()
+                            .children(flow_diagram_element)
                             .child(
                                 div()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .min_h_0()
+                                    .w_full()
+                                    .h(px(128.))
+                                    .flex_none()
                                     .flex()
-                                    .flex_col()
-                                    .gap_2()
-                                    .child(SharedString::from(format!(
-                                        "処理（{}件）",
-                                        flow_node_rows.len()
-                                    )))
+                                    .gap_3()
                                     .child(
                                         div()
-                                            .id("flow-node-list")
-                                            .role(Role::List)
-                                            .aria_label("処理の一覧")
-                                            .key_context("FlowNodeList")
-                                            .track_focus(&self.flow_node_focus)
                                             .flex_1()
+                                            .min_w_0()
                                             .min_h_0()
-                                            .when_some(flow_node_list_element, |element, list| {
-                                                element.child(list)
-                                            })
-                                            .on_action(cx.listener(
-                                                |this, _: &FlowNodeUp, window, cx| {
-                                                    this.move_flow_node(-1, window, cx);
-                                                },
-                                            ))
-                                            .on_action(cx.listener(
-                                                |this, _: &FlowNodeDown, window, cx| {
-                                                    this.move_flow_node(1, window, cx);
-                                                },
-                                            ))
-                                            .on_action(cx.listener(
-                                                |this, _: &FlowNodeHome, window, cx| {
-                                                    this.move_flow_node_edge(
-                                                        RailEdge::First,
-                                                        window,
-                                                        cx,
-                                                    );
-                                                },
-                                            ))
-                                            .on_action(cx.listener(
-                                                |this, _: &FlowNodeEnd, window, cx| {
-                                                    this.move_flow_node_edge(
-                                                        RailEdge::Last,
-                                                        window,
-                                                        cx,
-                                                    );
-                                                },
-                                            )),
+                                            .flex()
+                                            .flex_col()
+                                            .gap_1()
+                                            .child(SharedString::from(format!(
+                                                "処理（{}件）",
+                                                flow_node_rows.len()
+                                            )))
+                                            .child(
+                                                div()
+                                                    .id("flow-node-list")
+                                                    .role(Role::List)
+                                                    .aria_label("処理の一覧")
+                                                    .key_context("FlowNodeList")
+                                                    .track_focus(&self.flow_node_focus)
+                                                    .flex_1()
+                                                    .min_h_0()
+                                                    .when_some(
+                                                        flow_node_list_element,
+                                                        |element, list| element.child(list),
+                                                    )
+                                                    .on_action(cx.listener(
+                                                        |this, _: &FlowNodeUp, window, cx| {
+                                                            this.move_flow_node(-1, window, cx);
+                                                        },
+                                                    ))
+                                                    .on_action(cx.listener(
+                                                        |this, _: &FlowNodeDown, window, cx| {
+                                                            this.move_flow_node(1, window, cx);
+                                                        },
+                                                    ))
+                                                    .on_action(cx.listener(
+                                                        |this, _: &FlowNodeHome, window, cx| {
+                                                            this.move_flow_node_edge(
+                                                                RailEdge::First,
+                                                                window,
+                                                                cx,
+                                                            );
+                                                        },
+                                                    ))
+                                                    .on_action(cx.listener(
+                                                        |this, _: &FlowNodeEnd, window, cx| {
+                                                            this.move_flow_node_edge(
+                                                                RailEdge::Last,
+                                                                window,
+                                                                cx,
+                                                            );
+                                                        },
+                                                    )),
+                                            )
+                                            .children(flow_node_rows.is_empty().then(|| {
+                                                div().id("flow-node-empty").role(Role::Label).child(
+                                                    SharedString::from(flow_node_empty_message),
+                                                )
+                                            })),
                                     )
-                                    .children(flow_node_rows.is_empty().then(|| {
-                                        div()
-                                            .id("flow-node-empty")
-                                            .role(Role::Label)
-                                            .child(SharedString::from(flow_node_empty_message))
-                                    })),
-                            )
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .min_h_0()
-                                    .flex()
-                                    .flex_col()
-                                    .gap_2()
-                                    .child(SharedString::from(format!(
-                                        "接続関係（{}件）",
-                                        flow_edge_rows.len()
-                                    )))
                                     .child(
                                         div()
-                                            .id("flow-edge-list")
-                                            .role(Role::List)
-                                            .aria_label("接続関係の一覧")
-                                            .key_context("FlowEdgeList")
-                                            .track_focus(&self.flow_edge_focus)
                                             .flex_1()
+                                            .min_w_0()
                                             .min_h_0()
-                                            .when_some(flow_edge_list_element, |element, list| {
-                                                element.child(list)
-                                            })
-                                            .on_action(cx.listener(
-                                                |this, _: &FlowEdgeUp, window, cx| {
-                                                    this.move_flow_edge(-1, window, cx);
-                                                },
-                                            ))
-                                            .on_action(cx.listener(
-                                                |this, _: &FlowEdgeDown, window, cx| {
-                                                    this.move_flow_edge(1, window, cx);
-                                                },
-                                            ))
-                                            .on_action(cx.listener(
-                                                |this, _: &FlowEdgeHome, window, cx| {
-                                                    this.move_flow_edge_edge(
-                                                        RailEdge::First,
-                                                        window,
-                                                        cx,
-                                                    );
-                                                },
-                                            ))
-                                            .on_action(cx.listener(
-                                                |this, _: &FlowEdgeEnd, window, cx| {
-                                                    this.move_flow_edge_edge(
-                                                        RailEdge::Last,
-                                                        window,
-                                                        cx,
-                                                    );
-                                                },
-                                            )),
-                                    )
-                                    .children(flow_edge_rows.is_empty().then(|| {
-                                        div()
-                                            .id("flow-edge-empty")
-                                            .role(Role::Label)
-                                            .child(SharedString::from(flow_edge_empty_message))
-                                    })),
-                            )
-                            .children(flow_diagram_element),
+                                            .flex()
+                                            .flex_col()
+                                            .gap_2()
+                                            .child(SharedString::from(format!(
+                                                "接続関係（{}件）",
+                                                flow_edge_rows.len()
+                                            )))
+                                            .child(
+                                                div()
+                                                    .id("flow-edge-list")
+                                                    .role(Role::List)
+                                                    .aria_label("接続関係の一覧")
+                                                    .key_context("FlowEdgeList")
+                                                    .track_focus(&self.flow_edge_focus)
+                                                    .flex_1()
+                                                    .min_h_0()
+                                                    .when_some(
+                                                        flow_edge_list_element,
+                                                        |element, list| element.child(list),
+                                                    )
+                                                    .on_action(cx.listener(
+                                                        |this, _: &FlowEdgeUp, window, cx| {
+                                                            this.move_flow_edge(-1, window, cx);
+                                                        },
+                                                    ))
+                                                    .on_action(cx.listener(
+                                                        |this, _: &FlowEdgeDown, window, cx| {
+                                                            this.move_flow_edge(1, window, cx);
+                                                        },
+                                                    ))
+                                                    .on_action(cx.listener(
+                                                        |this, _: &FlowEdgeHome, window, cx| {
+                                                            this.move_flow_edge_edge(
+                                                                RailEdge::First,
+                                                                window,
+                                                                cx,
+                                                            );
+                                                        },
+                                                    ))
+                                                    .on_action(cx.listener(
+                                                        |this, _: &FlowEdgeEnd, window, cx| {
+                                                            this.move_flow_edge_edge(
+                                                                RailEdge::Last,
+                                                                window,
+                                                                cx,
+                                                            );
+                                                        },
+                                                    )),
+                                            )
+                                            .children(flow_edge_rows.is_empty().then(|| {
+                                                div().id("flow-edge-empty").role(Role::Label).child(
+                                                    SharedString::from(flow_edge_empty_message),
+                                                )
+                                            })),
+                                    ),
+                            ),
                     )
             });
         // LIMITED-CONTRAST-BEGIN stop-controls: the stop/reconcile controls shown inside
@@ -7507,12 +7545,18 @@ fn flow_diagram_region(
                     .flex()
                     .flex_col()
                     .justify_center()
-                    .truncate()
-                    .child(SharedString::from(node.label.clone()))
+                    .items_center()
+                    .child(
+                        div()
+                            .max_w_full()
+                            .truncate()
+                            .child(SharedString::from(node.label.clone())),
+                    )
                     .child(
                         xs_text
                             .clone()
                             .apply(div())
+                            .max_w_full()
                             .truncate()
                             .text_color(rgb(contrast::readable_text(
                                 &colors,
@@ -7529,10 +7573,7 @@ fn flow_diagram_region(
                                     contrast::role_color(scheme, 0x1e2124, colors.background)
                                 },
                             )))
-                            .child(SharedString::from(format!(
-                                "{layer} · {}",
-                                node.node.as_str()
-                            ))),
+                            .child(SharedString::from(layer.to_owned())),
                     )
                     // Activation means the same to a screen reader as a click: select this node.
                     .on_a11y_action(AccessibleAction::Click, {
@@ -7583,25 +7624,39 @@ fn flow_diagram_region(
             div()
                 .id(("flow-diagram", graph_index))
                 .role(Role::Region)
-                .aria_label("処理の流れの図")
-                .flex_1()
-                .min_h_0()
+                .aria_label(SharedString::from(flow::revision_label(graph)))
+                .w_full()
+                .flex_none()
                 .flex()
                 .flex_col()
                 .gap_1()
                 .child(
-                    xs_text
-                        .clone()
-                        .apply(div())
+                    div()
+                        .id(("flow-diagram-header", graph_index))
+                        .w_full()
+                        .truncate()
+                        .tooltip({
+                            let style = xs_text.clone();
+                            let label = flow::revision_label(graph);
+                            move |_, cx| {
+                                help::tooltip(
+                                    SharedString::from(label.clone()),
+                                    style.clone(),
+                                    px(640.0),
+                                    palette,
+                                    cx,
+                                )
+                            }
+                        })
                         .text_color(rgb(contrast::readable_text(
                             &colors,
                             contrast::role_color(scheme, 0xbcc6d0, colors.text),
                             colors.background,
                         )))
                         .child(SharedString::from(format!(
-                            "図 · {}件 · {}列（同じ内容は左の一覧でキーボードから参照できます。図の中はスクロールできます）",
-                            drawn.nodes.len(),
-                            drawn.depth_count
+                            "{}（バージョン {}）",
+                            graph.graph_ref.graph_id.as_str(),
+                            graph.graph_ref.version
                         ))),
                 )
                 .children((!notes.is_empty()).then(|| {
@@ -7618,9 +7673,9 @@ fn flow_diagram_region(
                 .child(
                     div()
                         .id(("flow-diagram-scroll", graph_index))
-                        .flex_1()
-                        .min_h_0()
-                        .overflow_scroll()
+                        .w_full()
+                        .flex_none()
+                        .overflow_x_scroll()
                         .child(canvas),
                 ),
         );
@@ -7630,8 +7685,10 @@ fn flow_diagram_region(
             .id("flow-diagram-region")
             .role(Role::Region)
             .aria_label("処理の流れの図")
+            .w_full()
             .flex_1()
             .min_h_0()
+            .overflow_y_scroll()
             .flex()
             .flex_col()
             .gap_2()
