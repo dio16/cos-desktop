@@ -779,6 +779,7 @@ Second owner walkthrough (`7765a918`, same §65 order): (1) status unclear; (2) 
 #### MP-PL1 — Visual polish (R9)
 
 - Verify the icon-first shell in the native window: distinguish fit, zoom and fullscreen, navigate by keyboard, check Japanese control names, unavailable actions and formal selection. Keep the complete DPI and rendering gate separate.
+- Owner check on `375fdab`: status/Stop, selection, Flow and density all still unclear. Keyboard Tab reached Evaluation then Evidence; Enter opened and Space closed the section with focus retained. Check the revised hierarchy separately.
 - **Hard prereqs:** MP-TYP2.
 - **Priority:** P2 · **Status:** DESIGN_GATE_REQUIRED (depends on MP-TYP2 and on DD-04b typography adoption) · **Owner:** `desktop-gpui`
 - **Consumers:** MP-ACC2.

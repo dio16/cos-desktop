@@ -4182,13 +4182,13 @@ impl Render for Shell {
             }
         } else if !stop_enabled {
             (
-                "このタスクは今は停止できません".into(),
+                "停止できない理由".into(),
                 SharedString::new(Arc::clone(&stop_disabled_reason)),
             )
         } else {
             (
-                "処理を中断したいときは「タスクを停止」を押してください".into(),
-                "停止要求はまだ送っていません。受付後も、終了したかどうかはタスク全体の状態で確認してください。".into(),
+                "実行を中断するには「タスクを停止」".into(),
+                "未送信です。受付と終了は別に確認してください。".into(),
             )
         };
         let reconcile_enabled = receipt_availability.enabled;
@@ -4492,7 +4492,8 @@ impl Render for Shell {
         );
         let axis_row_one = div()
             .flex()
-            .gap_4()
+            .flex_col()
+            .gap_1()
             .child(axis_cell(
                 "state-axis-inner-phase",
                 "個別の処理段階（全体の状態とは別）",
@@ -4505,7 +4506,8 @@ impl Render for Shell {
             ));
         let axis_row_two = div()
             .flex()
-            .gap_4()
+            .flex_col()
+            .gap_1()
             .child(axis_cell(
                 "state-axis-artifact-availability",
                 "成果物の利用状態",
@@ -4889,7 +4891,7 @@ impl Render for Shell {
                         cx.listener(|this, _: &FlowSelectAll, _, cx| this.flow_select_all(cx)),
                     ),
             )
-            .when(!flow_headers.is_empty(), |panel| {
+            .when(diagnostics_open && !flow_headers.is_empty(), |panel| {
                 panel.child(
                     div()
                         .id("flow-revisions")
@@ -6400,6 +6402,8 @@ impl Render for Shell {
                                                         "診断"
                                                     })),
                                             )
+                                            .child(axis_row_one)
+                                            .child(axis_row_two)
                                             .child(if diagnostics_open {
                                                 div()
                                                     .flex()
@@ -6640,7 +6644,11 @@ impl Render for Shell {
                             .aria_value(
                                 "反復ごとの候補一覧。閲覧中と比較対象はこの画面の選択です。正式採用は実行基盤から通知されます。",
                             )
-                            .child("候補一覧　·　閲覧や比較で正式採用は変わりません"),
+                            .flex().items_center().gap_3()
+                            .child(icons::caption(icons::VIEW, "閲覧中"))
+                            .child(icons::caption(icons::COMPARE, "比較対象"))
+                            .child(icons::caption(icons::RESULT, "正式採用"))
+                            .child("見るだけでは採用は変わりません"),
                     )
                     .child(
                         div()
