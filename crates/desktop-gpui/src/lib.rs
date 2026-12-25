@@ -4407,6 +4407,7 @@ impl Render for Shell {
                 .id(("comparison-slot", index))
                 .role(Role::Label)
                 .aria_label(compare_labels[index].clone())
+                .aria_value(compare_labels[index].clone())
                 .flex()
                 .items_center()
                 .gap_1()
@@ -6827,11 +6828,8 @@ impl Render for Shell {
                     .child(
                         div()
                             .id("dock-ownership")
-                            .role(Role::Label)
+                            .role(Role::Group)
                             .aria_label(
-                                "反復ごとの候補一覧。閲覧中と比較対象はこの画面の選択です。正式採用は実行基盤から通知されます。",
-                            )
-                            .aria_value(
                                 "反復ごとの候補一覧。閲覧中と比較対象はこの画面の選択です。正式採用は実行基盤から通知されます。",
                             )
                             .flex().items_center().gap_3()
