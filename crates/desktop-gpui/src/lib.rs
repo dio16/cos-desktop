@@ -7350,6 +7350,114 @@ struct FlowDrawing<'a> {
 
 /// Build the Flow iteration lineage strip in its own frame.
 ///
+/// Horizontal lineage strip of actually projected iterations (default Flow).
+///
+/// Each card is one Runtime iteration group; arrows exist only between adjacent
+/// cards, never after the last one. Star icon = formal selection, eye = viewed.
+fn flow_iteration_lineage_region(
+    groups: &[IterationLineageGroup],
+    palette: contrast::Palette,
+    xs_text: TextSpec,
+) -> AnyElement {
+    let colors = palette.colors;
+    let mut body: Vec<AnyElement> = Vec::with_capacity(groups.len().saturating_mul(2));
+    if groups.is_empty() {
+        let empty = "実行基盤からの反復記録はまだありません";
+        body.push(
+            div()
+                .id("flow-lineage-empty")
+                .role(Role::Group)
+                .aria_label(empty)
+                .child(xs_text.clone().apply(div()).child(empty))
+                .into_any_element(),
+        );
+    } else {
+        for (index, group) in groups.iter().enumerate() {
+            let mut aria = group.label.to_string();
+            for candidate in &group.candidates {
+                aria.push('、');
+                aria.push_str(candidate.label.as_ref());
+                if candidate.formal {
+                    aria.push_str("（正式採用）");
+                } else if candidate.viewed {
+                    aria.push_str("（閲覧中）");
+                }
+            }
+            let chips: Vec<AnyElement> = group
+                .candidates
+                .iter()
+                .map(|candidate| {
+                    let glyph = if candidate.formal {
+                        icons::RESULT
+                    } else if candidate.viewed {
+                        icons::VIEW
+                    } else {
+                        icons::IMAGE
+                    };
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap_1()
+                        .child(icons::symbol(glyph))
+                        .child(
+                            xs_text
+                                .clone()
+                                .apply(div())
+                                .child(candidate.label.to_string()),
+                        )
+                        .into_any_element()
+                })
+                .collect();
+            body.push(
+                div()
+                    .id(SharedString::from(format!("flow-lineage-card-{index}")))
+                    .role(Role::Group)
+                    .aria_label(aria)
+                    .w(px(160.))
+                    .flex_none()
+                    .p_2()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .border_1()
+                    .border_color(rgb(colors.border))
+                    .bg(rgb(colors.button_face))
+                    .child(xs_text.clone().apply(div()).child(group.label.to_string()))
+                    .child(div().flex().flex_wrap().gap_2().children(chips))
+                    .into_any_element(),
+            );
+            if index + 1 < groups.len() {
+                body.push(div().flex_none().child("→").into_any_element());
+            }
+        }
+    }
+    div()
+        .id("flow-iteration-lineage")
+        .role(Role::Region)
+        .aria_label("実行された反復の流れ")
+        .w_full()
+        .flex()
+        .flex_col()
+        .gap_2()
+        .child(icons::caption(
+            icons::FLOW,
+            "実行された反復（左から実行順）",
+        ))
+        .child(
+            div()
+                .id("flow-lineage-scroll")
+                .w_full()
+                .overflow_x_scroll()
+                .flex()
+                .items_center()
+                .gap_2()
+                .children(body),
+        )
+        .into_any_element()
+}
+
+/// Build the Flow diagram region in its own frame.
+///
 /// Keeping this out of `render` keeps the debug-build stack frame small; the
 /// diagram is presentation only and never feeds the inspection rows.
 fn flow_diagram_region(
@@ -7747,8 +7855,12 @@ fn flow_diagram_region(
 
 #[cfg(test)]
 mod state_motion_tests {
-    use super::{ShellModal, shell_modal_can_open, task_status_presentation};
-    use desktop_protocol::TaskStatus;
+    use super::{ShellModal, iteration_lineage, shell_modal_can_open, task_status_presentation};
+    use desktop_protocol::{
+        ArtifactId, CandidateId, CandidateRef, IterationId, RunId, TaskId, TaskStatus,
+    };
+    use std::sync::Arc;
+    use ui_model::{CandidateDisplay, CandidateGroupDisplay};
 
     fn lineage_candidate(label: &str, id: &str) -> CandidateDisplay {
         CandidateDisplay {
@@ -7779,6 +7891,65 @@ mod state_motion_tests {
             start: 0,
             rows: rows.into_iter().map(Arc::new).collect::<Vec<_>>().into(),
         }
+    }
+
+    #[test]
+    fn iteration_lineage_keeps_runtime_order_and_separates_formal_from_viewed() {
+        let b = lineage_candidate("C1", "b");
+        let a = lineage_candidate("C2", "a");
+        let c = lineage_candidate("C1", "c");
+        let text = ui_model::WorkbenchText {
+            formal_candidates: Arc::from([b.identity.clone()]),
+            candidate_groups: Arc::from([
+                lineage_group(Some("iter-5"), Some(5), "第5回", vec![b, a]),
+                lineage_group(
+                    None,
+                    None,
+                    "反復情報なし",
+                    vec![lineage_candidate("X", "x")],
+                ),
+                lineage_group(Some("iter-7"), Some(7), "第7回", vec![c]),
+            ]),
+            ..ui_model::WorkbenchText::default()
+        };
+        let viewed = lineage_candidate("C1", "c").identity;
+        let groups = iteration_lineage(&text, Some(&viewed));
+        assert_eq!(groups.len(), 2);
+        assert_eq!(groups[0].label.as_ref(), "第5回");
+        assert_eq!(groups[1].label.as_ref(), "第7回");
+        assert!(groups[0].candidates[0].formal);
+        assert!(!groups[0].candidates[1].formal);
+        assert!(groups[0].candidates.iter().all(|c| !c.viewed));
+        assert!(!groups[1].candidates[0].formal);
+        assert!(groups[1].candidates[0].viewed);
+        assert_eq!(groups[0].candidates.len(), 2);
+    }
+
+    #[test]
+    fn iteration_lineage_excludes_unattributed_and_handles_single_or_none() {
+        let unattributed = ui_model::WorkbenchText {
+            candidate_groups: Arc::from([lineage_group(
+                None,
+                None,
+                "反復情報なし",
+                vec![lineage_candidate("C1", "u")],
+            )]),
+            ..ui_model::WorkbenchText::default()
+        };
+        assert!(iteration_lineage(&unattributed, None).is_empty());
+        assert!(iteration_lineage(&ui_model::WorkbenchText::default(), None).is_empty());
+        let single_text = ui_model::WorkbenchText {
+            candidate_groups: Arc::from([lineage_group(
+                Some("iter-1"),
+                Some(1),
+                "第1回",
+                vec![lineage_candidate("C1", "only")],
+            )]),
+            ..ui_model::WorkbenchText::default()
+        };
+        let single = iteration_lineage(&single_text, None);
+        assert_eq!(single.len(), 1);
+        assert_eq!(single[0].label.as_ref(), "第1回");
     }
 
     #[test]
