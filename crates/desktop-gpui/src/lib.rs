@@ -217,6 +217,46 @@ fn task_status_presentation(
     }
 }
 
+/// One candidate chip in the Flow iteration lineage strip.
+struct IterationLineageCandidate {
+    label: Arc<str>,
+    formal: bool,
+    viewed: bool,
+}
+
+/// One authoritative iteration card in the Flow iteration lineage strip.
+struct IterationLineageGroup {
+    label: Arc<str>,
+    candidates: Vec<IterationLineageCandidate>,
+}
+
+/// Executed iteration lineage for the selected Task, in Runtime record order.
+///
+/// Sourced only from `candidate_groups` entries that carry an authoritative
+/// `iteration` id. Never sorts locally, never mixes unattributed rows into the
+/// chain, and marks formal selection solely from `formal_candidates`.
+fn iteration_lineage(
+    text: &ui_model::WorkbenchText,
+    viewed: Option<&desktop_protocol::CandidateRef>,
+) -> Vec<IterationLineageGroup> {
+    text.candidate_groups
+        .iter()
+        .filter(|group| group.iteration.is_some())
+        .map(|group| IterationLineageGroup {
+            label: Arc::clone(&group.label),
+            candidates: group
+                .rows
+                .iter()
+                .map(|row| IterationLineageCandidate {
+                    label: Arc::clone(&row.label),
+                    formal: text.formal_candidates.contains(&row.identity),
+                    viewed: viewed.is_some_and(|id| id == &row.identity),
+                })
+                .collect(),
+        })
+        .collect()
+}
+
 /// Which row Home (`First`) or End (`Last`) selects, or `None` when there is nothing
 /// to select. Pure so the edge arithmetic is testable without a window.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -4370,6 +4410,7 @@ impl Render for Shell {
             .as_ref()
             .and_then(|w| w.presentation.viewed())
             .map(|v| v.0.clone());
+        let lineage_groups = iteration_lineage(text, viewed.as_ref());
         let inspector_view = text.inspector.view(viewed.as_ref());
         let inspector_task = text.task.clone();
         // The cached display can still describe the previous Task while its
@@ -5162,6 +5203,13 @@ impl Render for Shell {
                                 .child("（不十分なら改善して再生成）"),
                         ),
                 )
+            })
+            .when(!diagnostics_open, |panel| {
+                panel.child(flow_iteration_lineage_region(
+                    &lineage_groups,
+                    palette,
+                    xs_text.clone(),
+                ))
             })
             .when(!diagnostics_open, |panel| {
                 panel.child("処理の詳細は「診断」で表示できます（Ctrl+D）")
@@ -7300,7 +7348,7 @@ struct FlowDrawing<'a> {
     layers: &'a [Arc<flow::Layers>],
 }
 
-/// Build the Flow diagram region in its own frame.
+/// Build the Flow iteration lineage strip in its own frame.
 ///
 /// Keeping this out of `render` keeps the debug-build stack frame small; the
 /// diagram is presentation only and never feeds the inspection rows.
@@ -7701,6 +7749,37 @@ fn flow_diagram_region(
 mod state_motion_tests {
     use super::{ShellModal, shell_modal_can_open, task_status_presentation};
     use desktop_protocol::TaskStatus;
+
+    fn lineage_candidate(label: &str, id: &str) -> CandidateDisplay {
+        CandidateDisplay {
+            identity: CandidateRef {
+                task_id: TaskId::fixture("lineage-task"),
+                run_id: RunId::fixture(format!("run-{id}")),
+                iteration: 0,
+                candidate_id: CandidateId::fixture(id),
+                artifact_ref: ArtifactId::fixture(format!("artifact-{id}")),
+            },
+            source_revision: desktop_protocol::Counter::from_u128(1),
+            label: Arc::from(label),
+            element_key: Arc::from(id),
+        }
+    }
+
+    fn lineage_group(
+        id: Option<&str>,
+        index: Option<u32>,
+        label: &str,
+        rows: Vec<CandidateDisplay>,
+    ) -> CandidateGroupDisplay {
+        CandidateGroupDisplay {
+            iteration: id.map(IterationId::fixture),
+            index,
+            label: Arc::from(label),
+            short_label: Arc::from(label),
+            start: 0,
+            rows: rows.into_iter().map(Arc::new).collect::<Vec<_>>().into(),
+        }
+    }
 
     #[test]
     fn active_motion_requires_live_connection_and_stays_japanese() {
