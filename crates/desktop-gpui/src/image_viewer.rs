@@ -1868,7 +1868,7 @@ impl Render for ImageViewer {
                     .child(self.status.clone()),
             )
             .when(
-                mode != ViewerMode::HighResolutionPreview || self.current.is_none(),
+                mode != ViewerMode::HighResolutionPreview && self.current.is_some(),
                 |viewer| {
                     viewer.child(
                         div()

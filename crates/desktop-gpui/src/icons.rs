@@ -38,29 +38,68 @@ pub(super) fn symbol(glyph: &'static str) -> Div {
         .child(glyph)
 }
 
-/// Opacity-only breathing for an active, fresh task state. GPUI skips frames and
-/// renders the static initial value when the OS asks for reduced motion.
+/// Draws a partial progress ring at `progress` revolutions without allocating a
+/// texture or moving layout.
+fn spinner_ring(progress: f32, color: u32) -> gpui::Canvas<()> {
+    gpui::canvas(
+        |_, _, _| (),
+        move |bounds, _, window, _| {
+            let center = bounds.center();
+            let cx = f32::from(center.x);
+            let cy = f32::from(center.y);
+            let radius = f32::from(px(7.5));
+            let start = progress * std::f32::consts::TAU;
+            let sweep = std::f32::consts::PI * 1.3;
+            let segments = 20;
+            let mut builder = gpui::PathBuilder::stroke(px(2.25));
+            for index in 0..=segments {
+                let ratio = index as f32 / segments as f32;
+                let angle = start + sweep * ratio;
+                let point =
+                    gpui::point(px(cx + radius * angle.cos()), px(cy + radius * angle.sin()));
+                if index == 0 {
+                    builder.move_to(point);
+                } else {
+                    builder.line_to(point);
+                }
+            }
+            if let Ok(path) = builder.build() {
+                window.paint_path(path, rgb(color));
+            }
+        },
+    )
+}
+
+/// Rotates a progress ring while a fresh task state is `Active`. When motion is
+/// held (stale, disconnected, pending switch), renders the static `glyph` instead.
+/// GPUI's reduced-motion branch draws one static ring and schedules no frames.
 pub(super) fn animated_symbol(
     id: impl Into<gpui::ElementId>,
     glyph: &'static str,
     animate: bool,
     color: u32,
 ) -> gpui::AnyElement {
-    let base = symbol(glyph).flex_none().text_color(rgb(color));
     if !animate {
-        return base.into_any_element();
+        return symbol(glyph)
+            .flex_none()
+            .text_color(rgb(color))
+            .into_any_element();
     }
-    base.with_animation(
-        id,
-        Animation::new(std::time::Duration::from_millis(1200))
-            .repeat_synced()
-            .with_max_fps(12.0),
-        |element, progress| {
-            let wave = (std::f32::consts::TAU * progress).cos();
-            element.opacity(0.775 + 0.225 * wave)
-        },
-    )
-    .into_any_element()
+    div()
+        .flex_none()
+        .w(px(20.))
+        .h(px(24.))
+        .flex()
+        .items_center()
+        .justify_center()
+        .with_animation(
+            id,
+            Animation::new(std::time::Duration::from_millis(1000))
+                .repeat_synced()
+                .with_max_fps(30.0),
+            move |element, progress| element.child(spinner_ring(progress, color)),
+        )
+        .into_any_element()
 }
 
 pub(super) fn caption(glyph: &'static str, label: &'static str) -> Div {

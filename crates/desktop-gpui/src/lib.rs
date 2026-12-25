@@ -4424,14 +4424,14 @@ impl Render for Shell {
             && viewed
                 .as_ref()
                 .is_some_and(|id| formal_candidates.binary_search(id).is_ok());
-        let viewed_caption: SharedString = if viewed_missing || viewed_row.is_none() {
-            viewed_label.clone()
+        let viewed_caption: SharedString = if viewed_missing {
+            SharedString::from("候補を表示できません")
+        } else if viewed_row.is_none() {
+            SharedString::from("")
         } else if viewed_formal {
             SharedString::from(format!("{viewed_label}　正式採用済み"))
         } else {
-            SharedString::from(format!(
-                "閲覧中: {viewed_label}。画像を選んでも正式採用は変わりません。"
-            ))
+            SharedString::from(format!("閲覧中: {viewed_label}"))
         };
         let side_a_exists = compare_pair.is_some() || pending_side_a.is_some();
         let side_b_exists = compare_pair.is_some();
@@ -6019,6 +6019,7 @@ impl Render for Shell {
             inspector::ViewedCaption {
                 label: viewed_label.clone(),
                 available: viewed_row.is_some(),
+                has_selection: viewed.is_some(),
             },
             inspector::PanelScope {
                 task: inspector_task.as_ref(),
@@ -6521,14 +6522,37 @@ impl Render for Shell {
                                     .id("brief-new")
                                     .role(Role::Button)
                                     .aria_label("新しいタスクを作成")
+                                    .aria_keyshortcuts("Ctrl+N")
+                                    .aria_description("新しいタスクの作成画面を開きます。キーボードでは Ctrl+N でも開けます。")
                                     .px_2()
                                     .py_1()
                                     .border_1()
                                     .border_color(rgb(colors.border))
+                                    .hover(move |style| {
+                                        shell_style::interaction_hover(
+                                            style,
+                                            &colors,
+                                            colors.raised_face,
+                                        )
+                                    })
+                                    .active(|style| style.opacity(0.88))
                                     .on_click(cx.listener(|this, _, window, cx| {
                                         this.brief_open_surface(window, cx);
                                     }))
-                                    .child(icons::caption(icons::ADD, "新規")),
+                                    .tooltip({
+                                        let style = xs_text.clone();
+                                        move |_, cx| {
+                                            help::tooltip(
+                                                SharedString::from("新しいタスクを作成（Ctrl+N）"),
+                                                style.clone(),
+                                                inspector_width,
+                                                palette,
+                                                cx,
+                                            )
+                                        }
+                                    })
+                                    .justify_center()
+                                    .child(icons::symbol(icons::ADD)),
                             )
                             .child(
                                 div()
@@ -6655,6 +6679,7 @@ impl Render for Shell {
                                     &state_text::StateValue::Reported("表示中".to_string()),
                                 )
                                 .into_iter()
+                                .take(1)
                                 .map(|text| {
                                     let (name, value, description) =
                                         state_text::accessibility_attributes(&text);
@@ -6668,16 +6693,38 @@ impl Render for Shell {
                                         .child(shown)
                                 })
                                 .collect::<Vec<_>>(),
-                            ).when(surface == Surface::Artifact, |row| row.child(
-                                div()
-                                    .id("artifact-viewed-caption")
-                                    .role(Role::Label)
-                                    .aria_label(viewed_caption.clone())
-                                    .aria_value(viewed_caption.clone())
-                                    .flex().items_center().gap_2()
-                                    .when(viewed_formal, |caption| caption.child(icons::symbol(icons::RESULT)))
-                                    .child(viewed_caption)
-                            )))
+                            ).when(surface == Surface::Artifact && (viewed_row.is_some() || viewed_missing), |row| {
+                                let tip = if viewed_missing {
+                                    viewed_label.clone()
+                                } else if viewed_formal {
+                                    SharedString::from("実行基盤から正式採用と通知された候補です。")
+                                } else {
+                                    SharedString::from("この画面で表示している候補です。星印の正式採用とは別に選べます。")
+                                };
+                                row.child(
+                                    div()
+                                        .id("artifact-viewed-caption")
+                                        .role(Role::Label)
+                                        .aria_label(viewed_caption.clone())
+                                        .aria_value(viewed_caption.clone())
+                                        .aria_description(tip.clone())
+                                        .tooltip({
+                                            let style = xs_text.clone();
+                                            move |_, cx| {
+                                                help::tooltip(
+                                                    tip.clone(),
+                                                    style.clone(),
+                                                    inspector_width,
+                                                    palette,
+                                                    cx,
+                                                )
+                                            }
+                                        })
+                                        .flex().items_center().gap_2()
+                                        .when(viewed_formal, |caption| caption.child(icons::symbol(icons::RESULT)))
+                                        .child(viewed_caption)
+                                )
+                            }))
                             .flex_1()
                             .min_w_0()
                             .min_h_0()
@@ -7079,7 +7126,7 @@ impl Render for Shell {
                             }))
                             .children((dock_count == 0).then(|| {
                                 let message = if dock_admitted {
-                                    "現在閲覧できる情報に候補はありません"
+                                    "候補なし"
                                 } else {
                                     "閲覧が認可された最新の情報を待っているため、候補を表示していません"
                                 };

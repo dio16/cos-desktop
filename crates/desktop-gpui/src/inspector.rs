@@ -85,6 +85,7 @@ pub(super) struct PanelScope<'a> {
 pub(super) struct ViewedCaption {
     pub label: SharedString,
     pub available: bool,
+    pub has_selection: bool,
 }
 
 /// Why the inspector must withhold the current projection, if it must.
@@ -223,8 +224,10 @@ impl Shell {
         }
 
         let viewed_label = &viewed.label;
-        let candidate_state: SharedString = if view.candidate.is_none() {
-            "候補は表示されていません".into()
+        let candidate_state: SharedString = if !viewed.has_selection {
+            "候補未選択".into()
+        } else if view.candidate.is_none() {
+            "閲覧中の候補を表示できません".into()
         } else if viewed.available {
             SharedString::from(format!("閲覧中: {viewed_label}"))
         } else {
@@ -250,8 +253,9 @@ impl Shell {
                     .id("inspector-history-open")
                     .role(Role::Button)
                     .aria_label("このタスクの実行履歴を開く")
+                    .aria_keyshortcuts("Ctrl+H")
                     .aria_description(
-                        "履歴パネルを開きます。過去の時点はローカル表示のみを復元し、正式な選択は変更しません。",
+                        "履歴パネルを開きます。過去の時点はローカル表示のみを復元し、正式な選択は変更しません。キーボードでは Ctrl+H でも開けます。",
                     )
                     .px_3()
                     .py_2()
@@ -266,6 +270,9 @@ impl Shell {
         }
 
         for (index, section) in view.sections.iter().enumerate() {
+            if !viewed.has_selection && !matches!(section.id, Section::Goal) {
+                continue;
+            }
             let Some(handle) = self.inspector_focus.get(index) else {
                 continue;
             };
@@ -302,7 +309,16 @@ impl Shell {
             let header_text = if section.available {
                 section_label.to_owned()
             } else {
-                format!("{section_label}（利用不可）")
+                let reason = section
+                    .absent_reason
+                    .as_deref()
+                    .unwrap_or("表示情報がありません");
+                format!("{section_label}（{reason}）")
+            };
+            let accessible_label = if section.available {
+                format!("{section_label} {}", section.summary)
+            } else {
+                format!("{section_label} {state_label}")
             };
             let header_value = if section.available {
                 SharedString::from(section.summary.clone())
@@ -314,7 +330,7 @@ impl Shell {
             let action_revision = revision;
             let header = div().id(("inspector-section", index)).role(Role::Button);
             let header = header
-                .aria_label(SharedString::from(section_label))
+                .aria_label(SharedString::from(accessible_label))
                 .aria_value(header_value)
                 .aria_expanded(open)
                 .track_focus(&self.inspector_focus[index])
