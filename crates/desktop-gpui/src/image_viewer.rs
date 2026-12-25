@@ -1715,12 +1715,29 @@ impl Render for ImageViewer {
                 .id(id)
                 .role(Role::Button)
                 .aria_label(label)
+                .tooltip(move |_, cx| {
+                    let tokens = crate::DesignTokens::default();
+                    crate::help::tooltip(
+                        label.into(),
+                        crate::shell_style::TextSpec::ui(&tokens, crate::TextStyle::Xs),
+                        crate::shell_style::inspector_width(&tokens),
+                        palette,
+                        cx,
+                    )
+                })
+                .flex()
+                .items_center()
+                .justify_center()
                 .px_3()
                 .py_1()
                 .border_1()
                 .border_color(rgb(palette.colors.border))
                 .cursor_pointer()
-                .child(label)
+                .child(if glyph == "1:1" {
+                    div().child(glyph)
+                } else {
+                    icons::symbol(glyph)
+                })
         };
         div()
             .id("image-viewer")
@@ -1736,12 +1753,12 @@ impl Render for ImageViewer {
                     div()
                         .flex()
                         .gap_2()
-                        .child(button("viewer-fit", "全体表示 (0)").on_click(cx.listener(
-                            |this, _, window, cx| {
+                        .child(button("viewer-fit", "全体表示 (0)", icons::FIT).on_click(
+                            cx.listener(|this, _, window, cx| {
                                 this.change(ViewTransform::fit, cx);
                                 this.focus.focus(window, cx);
-                            },
-                        )))
+                            }),
+                        ))
                         .child(crate::accessibility::DisabledState {
                             inner: button("viewer-one", "物理ピクセル1:1 (1)", "1:1").on_click(
                                 cx.listener(|this, _, window, cx| {
@@ -1751,21 +1768,28 @@ impl Render for ImageViewer {
                             ),
                             disabled: preview,
                         })
-                        .child(button("viewer-in", "拡大 (+)").on_click(cx.listener(
-                            |this, _, window, cx| {
+                        .child(button("viewer-in", "拡大 (+)", icons::ZOOM_IN).on_click(
+                            cx.listener(|this, _, window, cx| {
                                 this.zoom(1.25, None, cx);
                                 this.focus.focus(window, cx);
-                            },
-                        )))
-                        .child(button("viewer-out", "縮小 (-)").on_click(cx.listener(
-                            |this, _, window, cx| {
+                            }),
+                        ))
+                        .child(button("viewer-out", "縮小 (-)", icons::ZOOM_OUT).on_click(
+                            cx.listener(|this, _, window, cx| {
                                 this.zoom(0.8, None, cx);
                                 this.focus.focus(window, cx);
-                            },
-                        )))
-                        .child(button("viewer-fullscreen", "全画面 / 復帰 (F11)").on_click(
-                            cx.listener(|this, _, window, cx| this.fullscreen(window, cx)),
+                            }),
                         ))
+                        .child(
+                            button(
+                                "viewer-fullscreen",
+                                "全画面 / 復帰 (F11)",
+                                icons::FULLSCREEN,
+                            )
+                            .on_click(
+                                cx.listener(|this, _, window, cx| this.fullscreen(window, cx)),
+                            ),
+                        )
                         // One manual refetch for expiry, refusal or a missing fetch.
                         // Activation means the same thing to a
                         // keyboard, a screen reader (UIA Invoke) and a mouse click: ask
@@ -1800,13 +1824,18 @@ impl Render for ImageViewer {
                     .aria_value(self.status.clone())
                     .child(self.status.clone()),
             )
-            .child(
-                div()
-                    .id("viewer-scale")
-                    .role(Role::Label)
-                    .aria_label(description.clone())
-                    .aria_value(description.clone())
-                    .child(description),
+            .when(
+                mode != ViewerMode::HighResolutionPreview || self.current.is_none(),
+                |viewer| {
+                    viewer.child(
+                        div()
+                            .id("viewer-scale")
+                            .role(Role::Label)
+                            .aria_label(description.clone())
+                            .aria_value(description.clone())
+                            .child(description),
+                    )
+                },
             )
             .child(viewport)
     }

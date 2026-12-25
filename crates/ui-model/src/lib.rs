@@ -1662,17 +1662,17 @@ fn stop_availability(
             "停止状態を確認できません — 許可されたセッションが観測中ではありません".into(),
         );
     }
-    // An absent capabilities_ref (or a dangling one) means the Runtime projected
-    // no command availability for this task. The capability view model fails
-    // closed for every non-projected state and never infers support from a
-    // provider name or the catalog.
-    let capability = app_core::capability::for_task(publication, &task.task_ref);
-    let gate = capability.gate_command(&desktop_protocol::CommandOperation::StopTask);
-    if !gate.enabled {
-        return (false, gate.reason);
-    }
     match task.task_status {
         desktop_protocol::TaskStatus::Active | desktop_protocol::TaskStatus::Assigned => {
+            // An absent capabilities_ref (or a dangling one) means the Runtime projected
+            // no command availability for this task. The capability view model fails
+            // closed for every non-projected state and never infers support from a
+            // provider name or the catalog.
+            let capability = app_core::capability::for_task(publication, &task.task_ref);
+            let gate = capability.gate_command(&desktop_protocol::CommandOperation::StopTask);
+            if !gate.enabled {
+                return (false, gate.reason);
+            }
             (true, "タスクを停止".into())
         }
         desktop_protocol::TaskStatus::Unknown(_) => (

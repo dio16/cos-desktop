@@ -337,6 +337,16 @@ impl Shell {
                 .border(header_border_width)
                 .border_color(rgb(header_border_color))
                 .cursor_pointer()
+                .flex()
+                .items_center()
+                .gap_2()
+                .child(icons::symbol(match section.id {
+                    ui_model::inspector::Section::Goal => icons::GOAL,
+                    ui_model::inspector::Section::Evaluation => icons::EVALUATE,
+                    ui_model::inspector::Section::Evidence => icons::EVIDENCE,
+                    ui_model::inspector::Section::Refinement => icons::REFINE,
+                    ui_model::inspector::Section::Outcome => icons::RESULT,
+                }))
                 .child(
                     xs_text
                         .clone()

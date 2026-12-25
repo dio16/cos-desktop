@@ -34,6 +34,7 @@ mod dock;
 mod flow;
 mod help;
 mod history_surface;
+mod icons;
 pub mod image_upload;
 pub mod image_viewer;
 mod inspector;
@@ -1552,6 +1553,17 @@ impl Shell {
                         let task = this.cache.text().task.clone();
                         let saved = this.pending_restore_viewed.is_some();
                         this.apply_restored_presentation(&candidates, task.as_ref(), cx);
+                        if let (Some(workbench), Some(task)) = (&mut this.workbench, task.as_ref())
+                        {
+                            dock::initial_view(
+                                &mut this.initial_view_task,
+                                &mut workbench.presentation,
+                                task,
+                                saved,
+                                candidates.iter().map(|row| &row.identity),
+                                &this.cache.text().formal_candidates,
+                            );
+                        }
                         this.sync_artifact_media(cx);
                         this.sync_compare_media(cx);
                         this.synchronize_stop_context();
@@ -2591,7 +2603,10 @@ impl Shell {
                 self.media_cancel.cancel();
                 self.media_cancel = MediaFetchCancellation::default();
                 self.artifact_viewer.update(cx, |viewer, cx| {
-                    viewer.unavailable("画像を表示する候補が選択されていません。".into(), cx);
+                    viewer.unavailable(
+                        "下の候補一覧から、表示する候補を選んでください。".into(),
+                        cx,
+                    );
                 });
             }
             return;
@@ -4338,11 +4353,17 @@ impl Render for Shell {
         };
         // The Viewed selection is local to this window; only the Runtime projection
         // can name a formal selection, so the two are never merged into one label.
+        let viewed_formal = viewed_row.is_some()
+            && viewed
+                .as_ref()
+                .is_some_and(|id| formal_candidates.binary_search(id).is_ok());
         let viewed_caption: SharedString = if viewed_missing || viewed_row.is_none() {
             viewed_label.clone()
+        } else if viewed_formal {
+            SharedString::from(format!("{viewed_label}　正式採用済み"))
         } else {
             SharedString::from(format!(
-                "閲覧中（この画面での選択）: {viewed_label} — 閲覧先を変えても正式採用は変わりません。"
+                "閲覧中: {viewed_label}。画像を選んでも正式採用は変わりません。"
             ))
         };
         let side_a_exists = compare_pair.is_some() || pending_side_a.is_some();
@@ -4373,6 +4394,27 @@ impl Render for Shell {
                 .map(|pair| &pair[index].0)
                 .or_else(|| (index == 0).then_some(pending_side_a.as_ref()).flatten())
                 .is_some_and(|identity| artifacts.iter().any(|row| row.identity == *identity))
+        });
+        let slots = std::array::from_fn::<_, 2, _>(|index| {
+            let glyph = if ![side_a_exists, side_b_exists][index] {
+                icons::ADD
+            } else if compare_available[index] {
+                icons::SELECTED
+            } else {
+                icons::BLOCKED
+            };
+            div()
+                .id(("comparison-slot", index))
+                .role(Role::Label)
+                .aria_label(compare_labels[index].clone())
+                .flex()
+                .items_center()
+                .gap_1()
+                .px_2()
+                .border_1()
+                .border_color(rgb(colors.border))
+                .child(if index == 0 { "A" } else { "B" })
+                .child(icons::symbol(glyph))
         });
         self.compare_view.update(cx, |view, cx| {
             view.set_selection_presence([side_a_exists, side_b_exists], cx);
@@ -4465,7 +4507,24 @@ impl Render for Shell {
                         )
                     }
                 })
+                .when(
+                    id == "state-axis-task-status"
+                        && text.axes.task_completed
+                        && !self.rail_selection_pending,
+                    |cell| {
+                        cell.text_color(rgb(contrast::readable_text(
+                            &colors,
+                            contrast::role_color(scheme, 0x65dca1, colors.text),
+                            colors.button_face,
+                        )))
+                    },
+                )
                 .child(icons::symbol(match id {
+                    "state-axis-task-status"
+                        if text.axes.task_completed && !self.rail_selection_pending =>
+                    {
+                        icons::COMPLETE
+                    }
                     "state-axis-task-status" => icons::TASK,
                     "state-axis-inner-phase" => icons::FLOW,
                     "state-axis-iteration" => icons::REPEAT,
@@ -4492,7 +4551,16 @@ impl Render for Shell {
                             _ => label,
                         }),
                 )
-                .child(value)
+                .child(
+                    if id == "state-axis-task-status"
+                        && text.axes.task_completed
+                        && !self.rail_selection_pending
+                    {
+                        SharedString::from("完了")
+                    } else {
+                        value
+                    },
+                )
         };
         // LIMITED-CONTRAST-END axis-cell
         let task_status = axis_cell(
@@ -4849,168 +4917,261 @@ impl Render for Shell {
             .flex()
             .flex_col()
             .gap_3()
+            .child(icons::caption(
+                icons::REPEAT,
+                "改善の仕組み（実行履歴ではありません）",
+            ))
             .child(
-                div()
-                    .id("flow-search")
-                    .role(Role::TextInput)
-                    .aria_label("処理と接続関係を検索")
-                    .aria_value(SharedString::from(self.flow_query.clone()))
-                    .key_context("FlowSearchInput")
-                    .track_focus(&self.flow_input_focus)
-                    .flex()
-                    .items_center()
-                    .px_2()
-                    .py_1()
-                    .border_1()
-                    .border_color(rgb(if flow_search_focused {
-                        colors.focus
-                    } else {
-                        colors.border
-                    }))
-                    .bg(rgb(colors.background))
-                    .relative()
-                    .child(SharedString::from(flow_search_display))
-                    .child(div().absolute().size_full().child(FlowInputRegistration {
-                        entity: cx.entity(),
-                    }))
-                    .on_click(
-                        cx.listener(|this, _, window, cx| this.flow_input_focus.focus(window, cx)),
-                    )
-                    .on_a11y_action(AccessibleAction::Click, {
-                        let this = cx.entity().downgrade();
-                        move |_, window, cx| {
-                            let _ = this.update(cx, |this, cx| {
-                                this.flow_input_focus.focus(window, cx);
-                            });
-                        }
-                    })
-                    .on_action(cx.listener(|this, _: &FlowEnter, window, cx| {
-                        this.flow_focus_first_node(window, cx)
-                    }))
-                    .on_action(
-                        cx.listener(|this, _: &FlowBackspace, _, cx| this.flow_backspace(cx)),
-                    )
-                    .on_action(cx.listener(|this, _: &FlowDelete, _, cx| this.flow_delete(cx)))
-                    .on_action(
-                        cx.listener(|this, _: &FlowLeft, _, cx| this.flow_move_cursor(-1, cx)),
-                    )
-                    .on_action(
-                        cx.listener(|this, _: &FlowRight, _, cx| this.flow_move_cursor(1, cx)),
-                    )
-                    .on_action(
-                        cx.listener(|this, _: &FlowSelectAll, _, cx| this.flow_select_all(cx)),
-                    ),
+                div().flex().items_center().gap_2().children(
+                    [
+                        (icons::GOAL, "目的", "何を作るか"),
+                        (icons::IMAGE, "生成", "候補を作る"),
+                        (icons::EVALUATE, "評価", "目的と照合"),
+                        (icons::RESULT, "結果", "採用を確認"),
+                    ]
+                    .into_iter()
+                    .enumerate()
+                    .map(|(index, (glyph, title, hint))| {
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .when(index > 0, |row| row.child("→"))
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .flex()
+                                    .flex_col()
+                                    .items_center()
+                                    .gap_1()
+                                    .border_1()
+                                    .border_color(rgb(colors.border))
+                                    .py_2()
+                                    .child(icons::symbol(glyph))
+                                    .child(title)
+                                    .child(xs_text.clone().apply(div()).child(hint)),
+                            )
+                    }),
+                ),
             )
-            .when(diagnostics_open && !flow_headers.is_empty(), |panel| {
-                panel.child(
-                    div()
-                        .id("flow-revisions")
-                        .role(Role::Group)
-                        .aria_label("グラフ改訂の一覧")
-                        .max_h(px(88.))
-                        .overflow_y_scroll()
-                        .flex()
-                        .flex_col()
-                        .gap_1()
-                        .children(flow_headers),
-                )
-            })
             .child(
                 div()
-                    .flex_1()
-                    .min_h_0()
                     .flex()
-                    .gap_4()
+                    .justify_center()
+                    .items_center()
+                    .gap_2()
+                    .child(icons::caption(icons::REFINE, "評価が不十分なら条件を改善"))
+                    .child("→")
+                    .child(icons::caption(icons::REPEAT, "もう一度生成")),
+            )
+            .when(!diagnostics_open, |panel| {
+                panel.child("処理の詳細は「診断」で表示できます（Ctrl+D）")
+            })
+            .when(diagnostics_open, |panel| {
+                panel
+                    .child(icons::caption(icons::FLOW, "実際の処理構成"))
+                    .child(
+                        div()
+                            .id("flow-search")
+                            .role(Role::TextInput)
+                            .aria_label("処理と接続関係を検索")
+                            .aria_value(SharedString::from(self.flow_query.clone()))
+                            .key_context("FlowSearchInput")
+                            .track_focus(&self.flow_input_focus)
+                            .flex()
+                            .items_center()
+                            .px_2()
+                            .py_1()
+                            .border_1()
+                            .border_color(rgb(if flow_search_focused {
+                                colors.focus
+                            } else {
+                                colors.border
+                            }))
+                            .bg(rgb(colors.background))
+                            .relative()
+                            .child(SharedString::from(flow_search_display))
+                            .child(div().absolute().size_full().child(FlowInputRegistration {
+                                entity: cx.entity(),
+                            }))
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.flow_input_focus.focus(window, cx)
+                            }))
+                            .on_a11y_action(AccessibleAction::Click, {
+                                let this = cx.entity().downgrade();
+                                move |_, window, cx| {
+                                    let _ = this.update(cx, |this, cx| {
+                                        this.flow_input_focus.focus(window, cx);
+                                    });
+                                }
+                            })
+                            .on_action(cx.listener(|this, _: &FlowEnter, window, cx| {
+                                this.flow_focus_first_node(window, cx)
+                            }))
+                            .on_action(
+                                cx.listener(|this, _: &FlowBackspace, _, cx| {
+                                    this.flow_backspace(cx)
+                                }),
+                            )
+                            .on_action(
+                                cx.listener(|this, _: &FlowDelete, _, cx| this.flow_delete(cx)),
+                            )
+                            .on_action(cx.listener(|this, _: &FlowLeft, _, cx| {
+                                this.flow_move_cursor(-1, cx)
+                            }))
+                            .on_action(cx.listener(|this, _: &FlowRight, _, cx| {
+                                this.flow_move_cursor(1, cx)
+                            }))
+                            .on_action(cx.listener(|this, _: &FlowSelectAll, _, cx| {
+                                this.flow_select_all(cx)
+                            })),
+                    )
+                    .when(!flow_headers.is_empty(), |panel| {
+                        panel.child(
+                            div()
+                                .id("flow-revisions")
+                                .role(Role::Group)
+                                .aria_label("グラフ改訂の一覧")
+                                .max_h(px(88.))
+                                .overflow_y_scroll()
+                                .flex()
+                                .flex_col()
+                                .gap_1()
+                                .children(flow_headers),
+                        )
+                    })
                     .child(
                         div()
                             .flex_1()
-                            .min_w_0()
                             .min_h_0()
                             .flex()
-                            .flex_col()
-                            .gap_2()
-                            .child(SharedString::from(format!(
-                                "処理（{}件）",
-                                flow_node_rows.len()
-                            )))
+                            .gap_4()
                             .child(
                                 div()
-                                    .id("flow-node-list")
-                                    .role(Role::List)
-                                    .aria_label("処理の一覧")
-                                    .key_context("FlowNodeList")
-                                    .track_focus(&self.flow_node_focus)
                                     .flex_1()
+                                    .min_w_0()
                                     .min_h_0()
-                                    .when_some(flow_node_list_element, |element, list| {
-                                        element.child(list)
-                                    })
-                                    .on_action(cx.listener(|this, _: &FlowNodeUp, window, cx| {
-                                        this.move_flow_node(-1, window, cx);
-                                    }))
-                                    .on_action(cx.listener(|this, _: &FlowNodeDown, window, cx| {
-                                        this.move_flow_node(1, window, cx);
-                                    }))
-                                    .on_action(cx.listener(|this, _: &FlowNodeHome, window, cx| {
-                                        this.move_flow_node_edge(RailEdge::First, window, cx);
-                                    }))
-                                    .on_action(cx.listener(|this, _: &FlowNodeEnd, window, cx| {
-                                        this.move_flow_node_edge(RailEdge::Last, window, cx);
+                                    .flex()
+                                    .flex_col()
+                                    .gap_2()
+                                    .child(SharedString::from(format!(
+                                        "処理（{}件）",
+                                        flow_node_rows.len()
+                                    )))
+                                    .child(
+                                        div()
+                                            .id("flow-node-list")
+                                            .role(Role::List)
+                                            .aria_label("処理の一覧")
+                                            .key_context("FlowNodeList")
+                                            .track_focus(&self.flow_node_focus)
+                                            .flex_1()
+                                            .min_h_0()
+                                            .when_some(flow_node_list_element, |element, list| {
+                                                element.child(list)
+                                            })
+                                            .on_action(cx.listener(
+                                                |this, _: &FlowNodeUp, window, cx| {
+                                                    this.move_flow_node(-1, window, cx);
+                                                },
+                                            ))
+                                            .on_action(cx.listener(
+                                                |this, _: &FlowNodeDown, window, cx| {
+                                                    this.move_flow_node(1, window, cx);
+                                                },
+                                            ))
+                                            .on_action(cx.listener(
+                                                |this, _: &FlowNodeHome, window, cx| {
+                                                    this.move_flow_node_edge(
+                                                        RailEdge::First,
+                                                        window,
+                                                        cx,
+                                                    );
+                                                },
+                                            ))
+                                            .on_action(cx.listener(
+                                                |this, _: &FlowNodeEnd, window, cx| {
+                                                    this.move_flow_node_edge(
+                                                        RailEdge::Last,
+                                                        window,
+                                                        cx,
+                                                    );
+                                                },
+                                            )),
+                                    )
+                                    .children(flow_node_rows.is_empty().then(|| {
+                                        div()
+                                            .id("flow-node-empty")
+                                            .role(Role::Label)
+                                            .child(SharedString::from(flow_node_empty_message))
                                     })),
                             )
-                            .children(flow_node_rows.is_empty().then(|| {
-                                div()
-                                    .id("flow-node-empty")
-                                    .role(Role::Label)
-                                    .child(SharedString::from(flow_node_empty_message))
-                            })),
-                    )
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .min_h_0()
-                            .flex()
-                            .flex_col()
-                            .gap_2()
-                            .child(SharedString::from(format!(
-                                "接続関係（{}件）",
-                                flow_edge_rows.len()
-                            )))
                             .child(
                                 div()
-                                    .id("flow-edge-list")
-                                    .role(Role::List)
-                                    .aria_label("接続関係の一覧")
-                                    .key_context("FlowEdgeList")
-                                    .track_focus(&self.flow_edge_focus)
                                     .flex_1()
+                                    .min_w_0()
                                     .min_h_0()
-                                    .when_some(flow_edge_list_element, |element, list| {
-                                        element.child(list)
-                                    })
-                                    .on_action(cx.listener(|this, _: &FlowEdgeUp, window, cx| {
-                                        this.move_flow_edge(-1, window, cx);
-                                    }))
-                                    .on_action(cx.listener(|this, _: &FlowEdgeDown, window, cx| {
-                                        this.move_flow_edge(1, window, cx);
-                                    }))
-                                    .on_action(cx.listener(|this, _: &FlowEdgeHome, window, cx| {
-                                        this.move_flow_edge_edge(RailEdge::First, window, cx);
-                                    }))
-                                    .on_action(cx.listener(|this, _: &FlowEdgeEnd, window, cx| {
-                                        this.move_flow_edge_edge(RailEdge::Last, window, cx);
+                                    .flex()
+                                    .flex_col()
+                                    .gap_2()
+                                    .child(SharedString::from(format!(
+                                        "接続関係（{}件）",
+                                        flow_edge_rows.len()
+                                    )))
+                                    .child(
+                                        div()
+                                            .id("flow-edge-list")
+                                            .role(Role::List)
+                                            .aria_label("接続関係の一覧")
+                                            .key_context("FlowEdgeList")
+                                            .track_focus(&self.flow_edge_focus)
+                                            .flex_1()
+                                            .min_h_0()
+                                            .when_some(flow_edge_list_element, |element, list| {
+                                                element.child(list)
+                                            })
+                                            .on_action(cx.listener(
+                                                |this, _: &FlowEdgeUp, window, cx| {
+                                                    this.move_flow_edge(-1, window, cx);
+                                                },
+                                            ))
+                                            .on_action(cx.listener(
+                                                |this, _: &FlowEdgeDown, window, cx| {
+                                                    this.move_flow_edge(1, window, cx);
+                                                },
+                                            ))
+                                            .on_action(cx.listener(
+                                                |this, _: &FlowEdgeHome, window, cx| {
+                                                    this.move_flow_edge_edge(
+                                                        RailEdge::First,
+                                                        window,
+                                                        cx,
+                                                    );
+                                                },
+                                            ))
+                                            .on_action(cx.listener(
+                                                |this, _: &FlowEdgeEnd, window, cx| {
+                                                    this.move_flow_edge_edge(
+                                                        RailEdge::Last,
+                                                        window,
+                                                        cx,
+                                                    );
+                                                },
+                                            )),
+                                    )
+                                    .children(flow_edge_rows.is_empty().then(|| {
+                                        div()
+                                            .id("flow-edge-empty")
+                                            .role(Role::Label)
+                                            .child(SharedString::from(flow_edge_empty_message))
                                     })),
                             )
-                            .children(flow_edge_rows.is_empty().then(|| {
-                                div()
-                                    .id("flow-edge-empty")
-                                    .role(Role::Label)
-                                    .child(SharedString::from(flow_edge_empty_message))
-                            })),
+                            .children(flow_diagram_element),
                     )
-                    .children(flow_diagram_element),
-            );
+            });
         // LIMITED-CONTRAST-BEGIN stop-controls: the stop/reconcile controls shown inside
         // the Context Bar resolve every colour through the scheme.
         let stop_focused = self.stop_focus.is_focused(window);
@@ -5049,7 +5210,10 @@ impl Render for Shell {
             } else if stop_enabled {
                 SharedString::from("タスクを停止")
             } else {
-                "タスクを停止（現在は操作できません）"
+                SharedString::from(shell_style::dock_row_text(
+                    "タスクを停止",
+                    &shell_style::stop_control_visual(false, &colors),
+                ))
             })
             .aria_keyshortcuts("Enter Space")
             .aria_description(stop_description.clone())
@@ -5077,15 +5241,20 @@ impl Render for Shell {
                 // Disabled is one row state, and its text colour is decided in one place.
                 shell_style::stop_control_visual(false, &colors).text
             }))
-            .child(if stop_enabled && retryable_admission {
-                "新しい停止要求を送る".to_owned()
-            } else if stop_enabled {
-                "停止".to_owned()
+            .flex()
+            .items_center()
+            .gap_2()
+            .child(icons::symbol(if stop_enabled {
+                icons::STOP
             } else {
-                shell_style::dock_row_text(
-                    "タスクを停止",
-                    &shell_style::stop_control_visual(false, &colors),
-                )
+                icons::BLOCKED
+            }))
+            .when(stop_enabled, |button| {
+                button.child(if retryable_admission {
+                    "新しい停止要求を送る"
+                } else {
+                    "停止"
+                })
             });
         let stop_button = if stop_enabled {
             stop_button
@@ -5203,102 +5372,106 @@ impl Render for Shell {
                         inner: stop_button,
                         disabled: !stop_enabled,
                     })
-                    .child(accessibility::DisabledState {
-                        inner: reconcile_button,
-                        disabled: !reconcile_enabled,
+                    .when(show_stop_receipt, |row| {
+                        row.child(accessibility::DisabledState {
+                            inner: reconcile_button,
+                            disabled: !reconcile_enabled,
+                        })
                     }),
             )
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .flex()
-                    .flex_col()
-                    .gap_1()
-                    .child(
-                        xs_text
-                            .clone()
-                            .apply(div())
-                            .id("stop-status")
-                            .role(Role::Label)
-                            .aria_label(stop_label.clone())
-                            .aria_value(stop_label.clone())
-                            .aria_description(stop_detail.clone())
-                            .tooltip({
-                                let text = stop_detail.clone();
-                                let style = xs_text.clone();
-                                move |_, cx| {
-                                    help::tooltip(
-                                        text.clone(),
-                                        style.clone(),
-                                        inspector_width,
-                                        palette,
-                                        cx,
-                                    )
-                                }
-                            })
-                            .text_color(rgb(contrast::readable_text(
-                                &colors,
-                                colors.focus,
-                                colors.button_face,
-                            )))
-                            .child(stop_label),
-                    )
-                    .child(
-                        xs_text
-                            .clone()
-                            .apply(div())
-                            .id("stop-detail")
-                            .role(Role::Label)
-                            .aria_label(stop_detail.clone())
-                            .aria_value(stop_detail.clone())
-                            .child(stop_detail),
-                    )
-                    .children(manual_intervention_required.then(|| {
-                        xs_text
-                            .clone()
-                            .apply(div())
-                            .child("自動で停止を再送しません。状況の確認が必要です。")
-                    }))
-                    .children(retention_warning.map(|display| {
-                        div()
-                            .text_color(rgb(contrast::readable_text(
-                                &colors,
-                                colors.focus,
-                                colors.button_face,
-                            )))
-                            .child(SharedString::from(display.label.clone()))
-                            .child(SharedString::from(display.detail.clone()))
-                    }))
-                    .children(receipt_note.map(|(label, detail)| {
-                        xs_text
-                            .clone()
-                            .apply(div())
-                            .id("stop-receipt-note")
-                            .role(Role::Label)
-                            .aria_label(SharedString::from(label))
-                            .aria_description(detail)
-                            .tooltip({
-                                let style = xs_text.clone();
-                                move |_, cx| {
-                                    help::tooltip(
-                                        detail.into(),
-                                        style.clone(),
-                                        inspector_width,
-                                        palette,
-                                        cx,
-                                    )
-                                }
-                            })
-                            .text_color(rgb(contrast::readable_text(
-                                &colors,
-                                colors.muted_text,
-                                colors.button_face,
-                            )))
-                            .child(SharedString::from(label))
-                            .child(SharedString::from(detail))
-                    })),
-            );
+            .when(show_stop_receipt, |row| {
+                row.child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .flex()
+                        .flex_col()
+                        .gap_1()
+                        .child(
+                            xs_text
+                                .clone()
+                                .apply(div())
+                                .id("stop-status")
+                                .role(Role::Label)
+                                .aria_label(stop_label.clone())
+                                .aria_value(stop_label.clone())
+                                .aria_description(stop_detail.clone())
+                                .tooltip({
+                                    let text = stop_detail.clone();
+                                    let style = xs_text.clone();
+                                    move |_, cx| {
+                                        help::tooltip(
+                                            text.clone(),
+                                            style.clone(),
+                                            inspector_width,
+                                            palette,
+                                            cx,
+                                        )
+                                    }
+                                })
+                                .text_color(rgb(contrast::readable_text(
+                                    &colors,
+                                    colors.focus,
+                                    colors.button_face,
+                                )))
+                                .child(stop_label),
+                        )
+                        .child(
+                            xs_text
+                                .clone()
+                                .apply(div())
+                                .id("stop-detail")
+                                .role(Role::Label)
+                                .aria_label(stop_detail.clone())
+                                .aria_value(stop_detail.clone())
+                                .child(stop_detail),
+                        )
+                        .children(manual_intervention_required.then(|| {
+                            xs_text
+                                .clone()
+                                .apply(div())
+                                .child("自動で停止を再送しません。状況の確認が必要です。")
+                        }))
+                        .children(retention_warning.map(|display| {
+                            div()
+                                .text_color(rgb(contrast::readable_text(
+                                    &colors,
+                                    colors.focus,
+                                    colors.button_face,
+                                )))
+                                .child(SharedString::from(display.label.clone()))
+                                .child(SharedString::from(display.detail.clone()))
+                        }))
+                        .children(receipt_note.map(|(label, detail)| {
+                            xs_text
+                                .clone()
+                                .apply(div())
+                                .id("stop-receipt-note")
+                                .role(Role::Label)
+                                .aria_label(SharedString::from(label))
+                                .aria_description(detail)
+                                .tooltip({
+                                    let style = xs_text.clone();
+                                    move |_, cx| {
+                                        help::tooltip(
+                                            detail.into(),
+                                            style.clone(),
+                                            inspector_width,
+                                            palette,
+                                            cx,
+                                        )
+                                    }
+                                })
+                                .text_color(rgb(contrast::readable_text(
+                                    &colors,
+                                    colors.muted_text,
+                                    colors.button_face,
+                                )))
+                                .child(SharedString::from(label))
+                                .child(SharedString::from(detail))
+                        })),
+                )
+            });
         self.dock_frame = self.dock_frame.saturating_add(1);
         // LIMITED-CONTRAST-END stop-controls
         let dock_frame = self.dock_frame;
@@ -5576,7 +5749,15 @@ impl Render for Shell {
                                     .text_color(rgb(row_visual.text))
                                     .child(SharedString::from(label)),
                             )
-                            .child(xs_text.clone().apply(div()).truncate().child(state_label))
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap_2()
+                                    .when(selected, |row| row.child(icons::symbol(icons::VIEW)))
+                                    .when(compared, |row| row.child(icons::symbol(icons::COMPARE)))
+                                    .when(active, |row| row.child(icons::symbol(icons::KEYBOARD))),
+                            )
                             .when(formal, |element| {
                                 element.child(
                                     xs_text
@@ -5926,6 +6107,11 @@ impl Render for Shell {
         let brief_overlay = self.brief_overlay(palette, window, cx);
         let history_overlay = self.history_overlay(palette, window, cx);
 
+        let (inline_stop, receipt) = if show_stop_receipt {
+            (None, Some(stop_controls))
+        } else {
+            (Some(stop_controls), None)
+        };
         div()
             .id("cos-shell")
             .role(Role::Application)
@@ -6051,6 +6237,13 @@ impl Render for Shell {
                             .child(div().flex_none().child("COS"))
                             .child(
                                 div()
+                                    .flex()
+                                    .flex_none()
+                                    .font_weight(gpui::FontWeight::BOLD)
+                                    .child(task_status),
+                            )
+                            .child(
+                                div()
                                     .id("context-title")
                                     .role(Role::Label)
                                     .aria_label(if self.rail_selection_pending {
@@ -6083,20 +6276,7 @@ impl Render for Shell {
                             )
                             .children(inline_stop),
                     )
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap_2()
-                            .text_color(rgb(contrast::readable_text(
-                                &colors,
-                                colors.text,
-                                colors.button_face,
-                            )))
-                            .child(axis_row_one)
-                            .child(axis_row_two),
-                    )
-                    .child(stop_controls),
+                    .children(receipt),
             )
             // LIMITED-CONTRAST-END context-bar
             .child(
@@ -8169,7 +8349,10 @@ mod ",
             let handler = action_handler_body(production, action)
                 .unwrap_or_else(|| panic!("no handler found for {action}"));
             assert!(
-                handler.contains(call),
+                handler
+                    .split_whitespace()
+                    .collect::<String>()
+                    .contains(call),
                 "{action} does not reach {call}; its handler was {handler}"
             );
         }
